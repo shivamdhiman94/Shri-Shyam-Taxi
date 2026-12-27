@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Shri Shyam Taxi",
+    "slug": "shri-shyam-taxi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#F7F6F4"
+    },
+    "android": {
+      "package": "in.shrishyam.taxi",
+      "versionCode": 1
+    },
+    "ios": {
+      "bundleIdentifier": "in.shrishyam.taxi"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "de416874-a28e-4eeb-8b27-2d4deb09cd37"
+      }
+    },
+    "owner": "shiva1021"
+  }
+}

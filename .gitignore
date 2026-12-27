@@ -1,0 +1,22 @@
+# Dependencies and generated files
+node_modules/
+.expo/
+dist/
+
+# App builds (kept on disk, not in Git)
+*.apk
+*.aab
+*.ipa
+
+# Secrets and signing keys: never commit
+.env*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+credentials.json
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
