@@ -1,5 +1,5 @@
 Shri Shyam Taxi: raw results of the security review, 28 December 2026
-Explained in SECURITY-REVIEW.md. Nothing in these tests touched a real Supabase project.
+Explained in SECURITY-REVIEW.md. Parts 1 to 11 ran on a test computer, part 12 on the real Supabase project.
 
 ====================================================================================================
 1. Database tests: npm test -- --all
@@ -949,3 +949,53 @@ Test build for iOS with made-up secrets in its .env:
   not in the app SUPABASE_SECRET_KEY
   not in the app MSG91_AUTH_KEY
   not in the app SEND_SMS_HOOK_SECRET
+
+====================================================================================================
+12. The real Supabase project "shri-shyam-taxi" (Mumbai, PostgreSQL 17.12), after the migrations were applied
+====================================================================================================
+
+Applied by "supabase db push": 20261227180000, 20261227180100, 20261227180200, 20261227180300, 20261227180400,
+20261227180500, 20261227180600, 20261228120000
+
+Compared with the tested database (entries: here / there / different)
+  columns 109 / 109 / 0       constraints 83 / 83 / 0     indexes 53 / 53 / 0      rules 32 / 32 / 0
+  functions 38 / 38 / 0       triggers 17 / 17 / 0        types 7 / 7 / 0          tables and counters 19 / 19 / 0
+  schemas 2 / 2 / 1: Supabase's own administrator "postgres" is also named on the schema "public"
+
+Database tests, each file in one transaction that was rolled back
+ok   01_locked_by_default_test.sql: 31 passed, 0 failed
+ok   02_who_sees_what_test.sql: 12 passed, 0 failed
+ok   03_accounts_and_roles_test.sql: 57 passed, 0 failed
+ok   04_customers_test.sql: 44 passed, 0 failed
+ok   05_suppliers_and_drivers_test.sql: 67 passed, 0 failed
+ok   06_admins_test.sql: 42 passed, 0 failed
+ok   07_booking_rules_test.sql: 45 passed, 0 failed
+ok   08_chat_and_notifications_test.sql: 32 passed, 0 failed
+ok   09_data_rules_test.sql: 73 passed, 0 failed
+ok   10_login_test.sql: 11 passed, 0 failed
+ok   11_admin_second_step_test.sql: 19 passed, 0 failed
+ok   12_unauthorized_access_test.sql: 142 passed, 0 failed
+
+12 files: 575 checks passed, 0 checks failed
+Afterwards: rows, number counters, schemas, extensions and structure the same as before the tests.
+Rows in the project: 8 in vehicle_types, 0 in all other tables, 0 accounts.
+
+Web API with only the app's public key
+  read      14 tables      14 refused
+  add       14 tables      14 refused
+  change   101 columns    101 refused
+  delete    14 tables      14 refused
+  run       13 functions   13 refused
+  schemas    6 attempts     6 refused (private, auth, extensions, vault, supabase_migrations, a private function)
+  no key                                refused (401)
+  made-up token without a signature     refused (401)
+  made-up token with a wrong signature  refused (401)
+  log in with a made-up number          refused (phone logins are disabled)
+
+Supabase's own database checker (supabase db advisors --remote --level info)
+  errors 0, warnings 0, notes 26: 24 unused indexes, 2 private tables without rules
+
+Test build for Android with the project's own address and public key
+  in the app     EXPO_PUBLIC_SUPABASE_URL
+  in the app     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  not in the app anything that looks like a secret key, a service_role token or a hook secret

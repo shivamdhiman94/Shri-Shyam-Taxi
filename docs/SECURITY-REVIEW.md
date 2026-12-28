@@ -1,11 +1,12 @@
 # Security review before going online
 
-**28 December 2026.** Covers the database, the login code and the app, as they are in this folder. Nothing was applied
-to Supabase, deployed or pushed.
+**28 December 2026.** Covers the database, the login code and the app, as they are in this folder. After the owner's
+approval, the 8 migrations were applied to the Supabase project `shri-shyam-taxi` (Mumbai) on the same day and
+[checked there](#on-the-real-project). The login settings and the SMS function are not on the project yet.
 
 **Result:** three problems were found. Two are fixed in the migrations. The third is a bug in Supabase itself, with a
-tested way around it. After the fixes all 575 database checks pass. What could not be tested on this computer is listed
-under [Not tested yet](#not-tested-yet).
+tested way around it. After the fixes all 575 database checks pass, on a test computer and on the real project. What is
+still untested is listed under [Not tested yet](#not-tested-yet).
 
 | | Question | Answer |
 |---|---|---|
@@ -192,11 +193,27 @@ vulnerabilities in the test tools.
 The app reads only `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Both are made to be public and
 give no rights beyond the rules above. `.env` files are kept out of Git.
 
+## On the real project
+
+Done right after the migrations were applied.
+
+| Check | Result |
+|---|---|
+| Tables, columns, constraints, rules, rights, functions, triggers and indexes, compared with the tested database | The same |
+| All database tests, run on the project itself | 575 passed, 0 failed |
+| A stranger who has only the app's public key, through the web API: read, add to and delete from all 14 tables, change all 101 columns, run all 13 functions, reach the private schemas | 162 attempts, all refused |
+| Made-up sign-in tokens, one without a signature and one with a wrong signature | Refused |
+| Supabase's own database checker | No warnings or errors, the same 26 notes |
+| The current app, built for Android with the project's address and public key | No secret in it |
+
+Every test file ran in one transaction that was rolled back, so no test data is left. The project holds only the 8
+vehicle types from the migrations, and the first booking will still get number 1000001.
+
 ## Not tested yet
 
-- **Supabase's web API.** Windows blocks that program on this computer. The same roles and tokens were tested directly in
-  the database, where the rules are enforced. Test it first after applying the migrations.
-- **A real Supabase project**, with its own settings and gateway.
+- **Signed-in people through Supabase's web API.** Nobody can sign in yet. What they can see and do was tested in the
+  project's database, where the rules are enforced.
+- **The app on a phone, connected to this project.**
 - **A real SMS through MSG91.**
 - **The app's screens for the authenticator code.** They are not built yet.
 
@@ -215,8 +232,15 @@ give no rights beyond the rules above. `.env` files are kept out of Git.
 
 ## Settings to check on the real project
 
-`supabase db push` applies the migrations only. Compare these with `supabase/config.jsonc` in the dashboard:
+`supabase db push` applies the migrations only, not the login settings in `supabase/config.jsonc`.
+`supabase config diff --remote` lists every difference without changing anything. On 28 December 2026:
 
-- The Data API offers only the schema `public`.
-- The phone provider and "Confirm phone" are on. The email provider and anonymous sign-ins are off.
-- The second step by authenticator app is on, and by SMS is off.
+| Setting | On the project | Has to be |
+|---|---|---|
+| Phone provider | Off, so nobody can sign in | On, together with the SMS function |
+| Email provider | On, as in every new project. Someone with the public key could make an account by email. It gets no profile and can read only the list of vehicle types | Off |
+| Password rules, OTP lifetime, SMS limits | Supabase's defaults | As in `config.jsonc` |
+| Schemas offered by the Data API | `public`, and `graphql_public`, which does nothing while GraphQL is off | Only `public` |
+| "Confirm phone" | On | On |
+| Anonymous sign-ins | Off | Off |
+| Second step by authenticator app / by SMS | On / off | On / off |

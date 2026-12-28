@@ -1,7 +1,8 @@
 # Login and OTP: how it works
 
 **Status, 28 December 2026:** the code is written and was tested on one computer, with a stand-in for MSG91.
-Nothing is switched on yet. No Supabase project and no MSG91 account is connected, so no real SMS was sent.
+Nothing is switched on yet. The Supabase project has the database, but phone login is still off there and no MSG91
+account is connected, so no real SMS was sent.
 
 | Situation | What the person does |
 |---|---|

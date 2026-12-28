@@ -2,7 +2,8 @@
 
 The database for the Shri Shyam Taxi app, made for Supabase (PostgreSQL 17).
 
-**Status:** tested on one computer only. Nothing here has been applied to a Supabase project.
+**Status:** all 8 migrations were applied to the Supabase project `shri-shyam-taxi` (Mumbai) on 28 December 2026. Do not
+edit those files any more. The login settings and the SMS function are not on the project yet.
 The [security review](../docs/SECURITY-REVIEW.md) has the results, and
 [Login and OTP](../docs/OTP-LOGIN.md) explains how people sign in.
 
