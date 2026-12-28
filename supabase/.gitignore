@@ -1,0 +1,3 @@
+# Files the Supabase CLI writes for itself, including which project this computer is linked to.
+.branches
+.temp

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Only a local name. This file does not say which Supabase project to use, and holds no secrets.
+  "project_id": "shri-shyam-taxi",
+  "api": {
+    // The app can reach only "public". The admin list and internal checks live in "private".
+    "schemas": ["public"]
+  },
+  "db": {
+    "major_version": 17
+  }
+}
