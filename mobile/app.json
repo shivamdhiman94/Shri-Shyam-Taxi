@@ -20,6 +20,9 @@
         "projectId": "de416874-a28e-4eeb-8b27-2d4deb09cd37"
       }
     },
-    "owner": "shiva1021"
+    "owner": "shiva1021",
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
 }

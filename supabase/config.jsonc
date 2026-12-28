@@ -8,5 +8,57 @@
   },
   "db": {
     "major_version": 17
+  },
+  "auth": {
+    // An access token (JWT) works for 1 hour. The app then swaps its refresh token for a new pair.
+    // A refresh token works once. Using an old one again ends that login.
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "refresh_token_reuse_interval": 10,
+    "enable_anonymous_sign_ins": false,
+    // Same rule as in the app: mobile/src/auth/rules.ts.
+    "minimum_password_length": 8,
+    "password_requirements": "letters_digits",
+    "rate_limit": {
+      // For the whole project, per hour. Raise it when more people sign up.
+      "sms_sent": 100,
+      // Per internet address, per 5 minutes.
+      "sign_in_sign_ups": 30,
+      "token_verifications": 30,
+      "token_refresh": 150
+    },
+    "email": {
+      "enabled": false,
+      // Applies to every account: a password can be changed only within 24 hours of signing in.
+      "secure_password_change": true
+    },
+    "sms": {
+      // Off until the owner approves going live. This turns on every login with a mobile number.
+      "enabled": false,
+      // Must stay on. If it is off, a number counts as verified without an OTP.
+      "enable_confirmations": true,
+      "otp_length": 6,
+      "otp_expiry": 120,
+      "max_frequency": "30s"
+    },
+    "mfa": {
+      // Admins need an authenticator app as their second step. A second step by SMS is not used.
+      "totp": { "enroll_enabled": true, "verify_enabled": true },
+      "phone": { "enroll_enabled": false, "verify_enabled": false }
+    },
+    "hook": {
+      "send_sms": {
+        // Off until MSG91 is ready and the owner approves. Turn it on before "sms" above.
+        "enabled": false,
+        "uri": "env(SEND_SMS_HOOK_URI)",
+        "secrets": "env(SEND_SMS_HOOK_SECRET)"
+      }
+    }
+  },
+  "functions": {
+    "send-sms": {
+      // Supabase Auth calls it before anyone is signed in. It checks a signature instead.
+      "verify_jwt": false
+    }
   }
 }
