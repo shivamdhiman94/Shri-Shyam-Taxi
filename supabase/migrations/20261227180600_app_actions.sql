@@ -5,12 +5,12 @@
 -- itself, so anyone without access gets "not found" and cannot tell whether the booking exists.
 
 -- ---------------------------------------------------------------------------------------------
--- Shared checks
+-- Shared checks. The app cannot call these; only the actions below do, with their own rights.
 -- ---------------------------------------------------------------------------------------------
 
 create function private.require_admin()
 returns void
-language plpgsql stable security definer
+language plpgsql stable
 set search_path = ''
 as $$
 begin
@@ -22,7 +22,7 @@ $$;
 
 create function private.require_usable_crew(p_supplier_id uuid, p_driver_id uuid, p_vehicle_id uuid)
 returns void
-language plpgsql stable security definer
+language plpgsql stable
 set search_path = ''
 as $$
 begin

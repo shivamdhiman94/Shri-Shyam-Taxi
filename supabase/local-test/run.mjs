@@ -1,4 +1,5 @@
-// Usage: npm test
+// Usage: npm test              a line for each test file
+//        npm test -- --all     also the name of every check
 // Applies every migration to a temporary database, then runs every file in supabase/tests.
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,20 +19,24 @@ async function readTest(file) {
 export async function runTestFile(connect, file) {
   const sql = await readTest(file);
   const client = await connect();
-  const result = { file, passed: 0, failures: [] };
+  const result = { file, passed: 0, failed: 0, lines: [] };
   let finished = false;
   try {
     for (const { rows = [] } of [await client.query(sql)].flat()) {
       for (const line of rows.flatMap((row) => Object.values(row).join('').split('\n'))) {
         if (line.startsWith('ok ')) result.passed += 1;
-        else if (/^(not ok|#)/.test(line)) result.failures.push(line);
+        else if (line.startsWith('not ok ')) result.failed += 1;
         else if (/^1\.\.\d+$/.test(line)) finished = true;
+        // Lines that start with "#" explain the failed check above them.
+        if (/^(ok |not ok |#)/.test(line)) result.lines.push(line);
       }
     }
-    if (!finished) result.failures.push('The file ended without calling finish()');
+    if (!finished) throw new Error('The file ended without calling finish()');
   } catch (error) {
+    // The rest of the file did not run, so this counts as a failed check.
     const place = error.position ? sql.slice(error.position - 1).slice(0, 160) : error.where;
-    result.failures.push(`SQL error: ${error.message}`, place ?? '');
+    result.failed += 1;
+    result.lines.push(`Stopped: ${error.message}`, place ?? '');
   } finally {
     await client.end();
   }
@@ -50,17 +55,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.join(import.meta.d
     await client.end();
     console.log(`PostgreSQL ${version}: ${migrations.length} migrations applied\n`);
 
-    let passed = 0;
-    let failed = 0;
+    const showAll = process.argv.includes('--all');
+    const total = { files: 0, passed: 0, failed: 0 };
     for (const file of await testFiles()) {
       const result = await runTestFile(database.connect, file);
-      passed += result.passed;
-      failed += result.failures.length ? 1 : 0;
-      console.log(`${result.failures.length ? 'FAIL' : 'ok  '} ${file} (${result.passed} checks passed)`);
-      for (const line of result.failures) console.log(`       ${line}`);
+      total.files += 1;
+      total.passed += result.passed;
+      total.failed += result.failed;
+      console.log(`${result.failed ? 'FAIL' : 'ok  '} ${file}: ${result.passed} passed, ${result.failed} failed`);
+      for (const line of result.lines) {
+        if (showAll || !line.startsWith('ok ')) console.log(`       ${line}`);
+      }
     }
-    console.log(`\n${passed} checks passed, ${failed} files failed`);
-    process.exitCode = failed || !passed ? 1 : 0;
+    console.log(`\n${total.files} files: ${total.passed} checks passed, ${total.failed} checks failed`);
+    process.exitCode = total.failed || !total.passed ? 1 : 0;
   } finally {
     await database.stop();
   }

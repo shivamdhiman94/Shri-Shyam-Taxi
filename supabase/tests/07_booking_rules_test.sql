@@ -85,6 +85,59 @@ select results_eq(
   'every step of a booking is recorded in order'
 );
 
+-- Round trips -------------------------------------------------------------------------------------------
+
+-- Runs a change as someone. Returns "saved", or the name of the rule that refused it.
+create function tests.outcome(p_writer text, p_sql text) returns text
+language plpgsql as $$
+declare
+  v_rule text;
+begin
+  case p_writer
+    when 'a customer' then perform tests.login('customer_a');
+    when 'an admin' then perform tests.login_admin();
+    when 'server code' then perform tests.login_server();
+    else null; -- the database owner, who skips every access rule
+  end case;
+  execute p_sql;
+  perform tests.logout();
+  return 'saved';
+exception when check_violation then
+  get stacked diagnostics v_rule = constraint_name;
+  return v_rule;
+end;
+$$;
+
+create function tests.add_trip(p_type text, p_return text) returns text
+language sql as $$
+  select format(
+    'insert into public.bookings (customer_id, trip_type, vehicle_type_id, pickup_address, drop_address, pickup_at, return_at)
+     values (tests.id(''customer_a''), %L, ''sedan'', ''Agra'', ''Jaipur'', now() + interval ''1 day'', %s)',
+    p_type, p_return
+  );
+$$;
+
+select is(tests.outcome(writer, tests.add_trip(trip_type, return_at)), expected, format('%s adds %s: %s', writer, what, expected))
+from (values ('a customer'), ('an admin'), ('server code'), ('the database owner')) as writers (writer)
+cross join (values
+  ('a round trip without a return date', 'round_trip', 'null', 'bookings_return_only_for_round_trip'),
+  ('a round trip that never returns', 'round_trip', $$'infinity'$$, 'bookings_dates_are_real'),
+  ('a round trip that returns before it starts', 'round_trip', $$now() + interval '1 hour'$$, 'bookings_return_after_pickup'),
+  ('a one-way trip with a return date', 'one_way', $$now() + interval '3 days'$$, 'bookings_return_only_for_round_trip'),
+  ('a round trip with a return date', 'round_trip', $$now() + interval '3 days'$$, 'saved')
+) as trips (what, trip_type, return_at, expected);
+
+update public.bookings set trip_type = 'round_trip', return_at = pickup_at + interval '2 days'
+where id = tests.id('b_confirmed');
+select is(tests.outcome(writer, change), 'bookings_return_only_for_round_trip', format('%s cannot %s', writer, what))
+from (values ('an admin'), ('server code'), ('the database owner')) as writers (writer)
+cross join (values
+  ('remove the return date of a round trip',
+    $$update public.bookings set return_at = null where id = tests.id('b_confirmed')$$),
+  ('turn a one-way trip into a round trip without a return date',
+    $$update public.bookings set trip_type = 'round_trip' where id = tests.id('a_pending')$$)
+) as changes (what, change);
+
 -- Assignments --------------------------------------------------------------------------------------------
 
 select throws_ok(

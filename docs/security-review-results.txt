@@ -1,0 +1,951 @@
+Shri Shyam Taxi: raw results of the security review, 28 December 2026
+Explained in SECURITY-REVIEW.md. Nothing in these tests touched a real Supabase project.
+
+====================================================================================================
+1. Database tests: npm test -- --all
+====================================================================================================
+
+PostgreSQL 17.12: 8 migrations applied
+
+ok   01_locked_by_default_test.sql: 31 passed, 0 failed
+       ok 1 - signed-out visitors have no rights on any table, view, sequence or column
+       ok 2 - signed-out visitors cannot run any function
+       ok 3 - a signed-out visitor cannot read or change booking_assignments
+       ok 4 - a signed-out visitor cannot read or change booking_status_history
+       ok 5 - a signed-out visitor cannot read or change bookings
+       ok 6 - a signed-out visitor cannot read or change conversations
+       ok 7 - a signed-out visitor cannot read or change customers
+       ok 8 - a signed-out visitor cannot read or change drivers
+       ok 9 - a signed-out visitor cannot read or change messages
+       ok 10 - a signed-out visitor cannot read or change notifications
+       ok 11 - a signed-out visitor cannot read or change payments
+       ok 12 - a signed-out visitor cannot read or change profiles
+       ok 13 - a signed-out visitor cannot read or change push_tokens
+       ok 14 - a signed-out visitor cannot read or change suppliers
+       ok 15 - a signed-out visitor cannot read or change vehicle_types
+       ok 16 - a signed-out visitor cannot read or change vehicles
+       ok 17 - row level security is on for every table, including the private ones
+       ok 18 - every table has a rule for reading
+       ok 19 - every rule applies to signed-in people only
+       ok 20 - no rule lets everyone through
+       ok 21 - every link between tables has an index
+       ok 22 - every table has a primary key and an automatic creation time
+       ok 23 - signed-in people can write only to the listed columns
+       ok 24 - the private admin list is out of reach for the app and for server code
+       ok 25 - the app can call only the listed actions
+       ok 26 - signed-in people can run only the listed internal functions, each of which checks who is asking
+       ok 27 - no action the app calls directly runs with the owner's rights
+       ok 28 - only two functions run with the owner's rights and can be called by nobody, both by a trigger
+       ok 29 - every function belongs to the database owner, and none runs text as SQL
+       ok 30 - every function has a locked search path
+       ok 31 - a table, function or sequence added later is closed until someone opens it
+ok   02_who_sees_what_test.sql: 12 passed, 0 failed
+       ok 1 - someone who never verified their phone sees only the vehicle list
+       ok 2 - a blocked person sees only their own profile
+       ok 3 - customer A sees only their own records
+       ok 4 - customer B sees only their own records
+       ok 5 - supplier one sees only assigned bookings and their own fleet, and no payments
+       ok 6 - supplier two sees only assigned bookings and their own fleet, and no payments
+       ok 7 - an applicant who is not approved yet sees only their own application
+       ok 8 - driver one sees only assigned bookings and their own driver record
+       ok 9 - driver two sees only assigned bookings and their own driver record
+       ok 10 - an admin who has not passed the second sign-in step sees nothing extra
+       ok 11 - an admin sees all business data, but not other people's notifications or devices
+       ok 12 - passing the second sign-in step does not turn a customer into an admin
+ok   03_accounts_and_roles_test.sql: 57 passed, 0 failed
+       ok 1 - asking for an OTP does not create a profile
+       ok 2 - verifying the OTP creates an active profile and a customer record
+       ok 3 - everyone starts as a customer
+       ok 4 - a number changed through Supabase Auth is copied to the profile
+       ok 5 - deleting the account clears the number from the profile
+       ok 6 - a customer cannot add themselves to the admin list
+       ok 7 - a customer cannot read the admin list
+       ok 8 - claiming to be an admin in the account metadata changes nothing
+       ok 9 - and still shows only their own profile
+       ok 10 - the business support number gets no admin rights
+       ok 11 - and sees no bookings
+       ok 12 - the app can recognise an admin account
+       ok 13 - but admin actions are refused before the second sign-in step
+       ok 14 - and so are admin edits to bookings
+       ok 15 - and to suppliers
+       ok 16 - and to payments
+       ok 17 - a person can change their own name
+       ok 18 - but not someone else's
+       ok 19 - a verified number cannot be edited by hand
+       ok 20 - a profile cannot be moved to another account
+       ok 21 - a person cannot change their own account status
+       ok 22 - a profile cannot be created by hand
+       ok 23 - a profile cannot be deleted by hand
+       ok 24 - customer B's name is unchanged
+       ok 25 - this check does notice when something is allowed
+       ok 26 - a blocked person has no role
+       ok 27 - a blocked person is refused every action
+       ok 28 - a blocked person cannot unblock themselves
+       ok 29 - a sign-in without a profile has no role
+       ok 30 - a sign-in without a profile is refused every action
+       ok 31 - a sign-in that names no person is refused every action
+       ok 32 - nobody can apply as an already approved supplier
+       ok 33 - nobody can apply on behalf of someone else
+       ok 34 - a customer can apply, and the application waits for an admin
+       ok 35 - an applicant cannot approve themselves
+       ok 36 - an applicant can correct a pending application
+       ok 37 - an applicant is still a customer
+       ok 38 - an applicant cannot add drivers
+       ok 39 - an applicant cannot add vehicles
+       ok 40 - an admin can approve the application
+       ok 41 - approval makes the person a supplier
+       ok 42 - an approved supplier cannot change the details that were approved
+       ok 43 - a rejected applicant cannot reopen the application
+       ok 44 - an invite cannot be accepted from another phone number
+       ok 45 - a supplier is not offered driver invites
+       ok 46 - a supplier cannot be turned into a driver
+       ok 47 - being invited changes nothing until the person accepts
+       ok 48 - the invited person sees who invited them
+       ok 49 - and can accept
+       ok 50 - accepting makes the person a driver
+       ok 51 - a driver cannot post bookings
+       ok 52 - removing the driver makes the person a customer again
+       ok 53 - an invite that was switched off is no longer offered
+       ok 54 - nor is an invite from a suspended supplier
+       ok 55 - customer B could still accept an invite
+       ok 56 - someone who gets a driver's old phone number is not offered that driver's record
+       ok 57 - and cannot take it over
+ok   04_customers_test.sql: 44 passed, 0 failed
+       ok 1 - customer A reads exactly their own three bookings
+       ok 2 - asking for customer B's bookings by id returns nothing
+       ok 3 - customer B's booking history is hidden
+       ok 4 - customer B's payments are hidden
+       ok 5 - customer B's trip contacts are hidden
+       ok 6 - customer B cannot be looked up by phone number
+       ok 7 - driver records, including licence numbers, are hidden from customers
+       ok 8 - on an assigned booking the customer sees the driver, the car and what is left to pay
+       ok 9 - after the trip the driver's phone number is hidden again
+       ok 10 - a customer can book a taxi, which starts as pending with no fare
+       ok 11 - a customer cannot book in someone else's name
+       ok 12 - a customer cannot set the fare
+       ok 13 - a customer cannot post an already confirmed booking
+       ok 14 - a customer cannot book for a time that has passed
+       ok 15 - a customer cannot book a vehicle type that is switched off
+       ok 16 - a customer cannot edit any booking, not even their own
+       ok 17 - a customer cannot change the fare
+       ok 18 - a customer cannot change the status directly
+       ok 19 - a customer cannot take over someone else's booking
+       ok 20 - a customer cannot delete a booking
+       ok 21 - a customer can edit their own customer record
+       ok 22 - but not someone else's
+       ok 23 - a customer cannot record a payment
+       ok 24 - a customer cannot mark a payment as refunded
+       ok 25 - a customer cannot change a payment amount
+       ok 26 - a customer cannot write booking history
+       ok 27 - a customer cannot erase booking history
+       ok 28 - a customer cannot assign a booking
+       ok 29 - a customer cannot add drivers
+       ok 30 - a customer cannot add vehicle types
+       ok 31 - a customer cannot switch off vehicle types
+       ok 32 - a customer cannot confirm a booking
+       ok 33 - a customer cannot assign a booking through the action either
+       ok 34 - a customer cannot start their own trip
+       ok 35 - a customer cannot cancel someone else's booking
+       ok 36 - a booking that does not exist gives the same answer
+       ok 37 - a finished booking cannot be cancelled
+       ok 38 - a customer can cancel their own booking
+       ok 39 - the history shows who cancelled and why
+       ok 40 - a customer can still cancel after a driver is assigned
+       ok 41 - a customer cannot cancel once the trip has started
+       ok 42 - a blocked customer cannot cancel even their own booking
+       ok 43 - customer B's booking is exactly as it was
+       ok 44 - the payments are exactly as they were
+ok   05_suppliers_and_drivers_test.sql: 67 passed, 0 failed
+       ok 1 - supplier one reads exactly the two bookings assigned to them
+       ok 2 - unassigned bookings and other suppliers' bookings are hidden, even by id
+       ok 3 - customer profiles are hidden from suppliers
+       ok 4 - another supplier's drivers are hidden
+       ok 5 - another supplier's vehicles are hidden
+       ok 6 - driver one reads exactly the two bookings assigned to them
+       ok 7 - a driver does not see other drivers of the same supplier
+       ok 8 - the driver sees the customer's name, number and what to collect while the trip is assigned
+       ok 9 - after the trip the driver no longer sees the customer's name or number
+       ok 10 - and neither does the supplier
+       ok 11 - another supplier never sees the customer's number
+       ok 12 - another driver never sees the customer's number
+       ok 13 - a supplier cannot edit a booking or its fare, not even an assigned one
+       ok 14 - a supplier cannot change the status directly
+       ok 15 - a supplier cannot assign bookings to themselves
+       ok 16 - a supplier cannot take a booking that is waiting
+       ok 17 - a supplier cannot use the assign action
+       ok 18 - a supplier cannot confirm bookings
+       ok 19 - a supplier cannot cancel a customer's booking
+       ok 20 - a supplier cannot record payments
+       ok 21 - a supplier cannot post bookings as if they were a customer
+       ok 22 - another supplier cannot put their own driver on the trip
+       ok 23 - another supplier cannot start the trip
+       ok 24 - another driver cannot start the trip
+       ok 25 - the booking is still waiting to start
+       ok 26 - a supplier can add a driver
+       ok 27 - a supplier can add a vehicle
+       ok 28 - a supplier can edit their own driver
+       ok 29 - a supplier cannot add drivers to another supplier
+       ok 30 - a supplier cannot add vehicles to another supplier
+       ok 31 - a supplier cannot switch off another supplier's driver
+       ok 32 - a supplier cannot switch off another supplier's vehicle
+       ok 33 - a driver record cannot be moved to another supplier
+       ok 34 - a supplier cannot link a driver to someone's account without their consent
+       ok 35 - driver records cannot be deleted, only switched off
+       ok 36 - a driver cannot edit driver records
+       ok 37 - a driver cannot add vehicles
+       ok 38 - a driver cannot choose the crew
+       ok 39 - a supplier cannot use another supplier's driver
+       ok 40 - a supplier cannot use another supplier's vehicle
+       ok 41 - a driver who was switched off cannot be chosen
+       ok 42 - a vehicle that was switched off cannot be chosen
+       ok 43 - a supplier can give the trip to another of their drivers
+       ok 44 - the replaced driver loses access to the booking at once
+       ok 45 - a trip cannot be completed before it starts
+       ok 46 - the assigned driver can start the trip
+       ok 47 - a trip cannot be started twice
+       ok 48 - the driver cannot be swapped once the trip has started
+       ok 49 - another driver cannot complete the trip
+       ok 50 - another supplier cannot complete the trip
+       ok 51 - the assigned driver can complete the trip
+       ok 52 - the history shows which driver started and completed it
+       ok 53 - after a booking moves to another supplier, the first one no longer sees it
+       ok 54 - nor the customer's number
+       ok 55 - and cannot start the trip
+       ok 56 - or put their own driver back on it
+       ok 57 - their driver no longer sees it either
+       ok 58 - the newly assigned driver does
+       ok 59 - and the customer sees only the new driver
+       ok 60 - a supplier loses access when the booking is taken back
+       ok 61 - a suspended supplier sees no bookings
+       ok 62 - and can no longer manage drivers
+       ok 63 - and their drivers see no bookings
+       ok 64 - a blocked supplier sees no bookings
+       ok 65 - and neither do their drivers
+       ok 66 - a blocked driver sees no bookings
+       ok 67 - a driver the supplier removed sees no bookings
+ok   06_admins_test.sql: 42 passed, 0 failed
+       ok 1 - an admin can confirm a booking with a fare
+       ok 2 - the history shows who confirmed it and the fare
+       ok 3 - a booking cannot be confirmed twice
+       ok 4 - an admin can correct trip details and the fare
+       ok 5 - a fare change is kept in the history, with who made it
+       ok 6 - an admin can post a booking for a customer who phoned
+       ok 7 - even an admin cannot set the status directly
+       ok 8 - even an admin cannot move a booking to another customer
+       ok 9 - even an admin cannot delete a booking
+       ok 10 - even an admin cannot rewrite history
+       ok 11 - even an admin cannot erase history
+       ok 12 - a booking cannot go to a supplier who is not approved
+       ok 13 - a booking cannot go to a driver of a different supplier
+       ok 14 - a booking cannot go to a blocked supplier
+       ok 15 - a booking can go to a supplier who will choose the driver
+       ok 16 - and is then assigned
+       ok 17 - but it cannot start without a driver and a vehicle
+       ok 18 - a finished booking cannot be assigned again
+       ok 19 - taking a booking back returns it to confirmed and records the reason
+       ok 20 - a booking cannot be taken back once the trip has started
+       ok 21 - an admin can cancel a trip in progress
+       ok 22 - an admin can record a payment, which is signed with their account
+       ok 23 - the amount due goes down (4500 - 1000 - 2000)
+       ok 24 - a payment cannot be signed with someone else's account
+       ok 25 - the same UPI payment cannot be counted twice
+       ok 26 - a recorded amount cannot be changed
+       ok 27 - a mistaken payment can be marked void
+       ok 28 - a void payment cannot be brought back
+       ok 29 - a void payment no longer counts (4500 - 2000)
+       ok 30 - payments cannot be deleted
+       ok 31 - an admin can block a customer
+       ok 32 - who loses access to everything at once
+       ok 33 - an admin can suspend a supplier
+       ok 34 - an admin can switch off any driver
+       ok 35 - an admin can edit any vehicle
+       ok 36 - an admin can add a vehicle type
+       ok 37 - an admin can switch off a vehicle type
+       ok 38 - an admin cannot make someone else an admin from the app
+       ok 39 - an admin cannot remove other admins from the app
+       ok 40 - an admin cannot forge a system notification
+       ok 41 - blocking an admin account is accepted
+       ok 42 - but does not lock the admin out, so one admin cannot shut out the owner
+ok   07_booking_rules_test.sql: 45 passed, 0 failed
+       ok 1 - of the 42 possible status changes, exactly these 10 are allowed
+       ok 2 - even server code must create bookings as pending
+       ok 3 - a booking cannot be assigned without an assignment
+       ok 4 - a booking cannot go back to confirmed while still assigned
+       ok 5 - even server code cannot rewrite history
+       ok 6 - even server code cannot erase history
+       ok 7 - every step of a booking is recorded in order
+       ok 8 - a customer adds a round trip without a return date: bookings_return_only_for_round_trip
+       ok 9 - an admin adds a round trip without a return date: bookings_return_only_for_round_trip
+       ok 10 - server code adds a round trip without a return date: bookings_return_only_for_round_trip
+       ok 11 - the database owner adds a round trip without a return date: bookings_return_only_for_round_trip
+       ok 12 - a customer adds a round trip that never returns: bookings_dates_are_real
+       ok 13 - an admin adds a round trip that never returns: bookings_dates_are_real
+       ok 14 - server code adds a round trip that never returns: bookings_dates_are_real
+       ok 15 - the database owner adds a round trip that never returns: bookings_dates_are_real
+       ok 16 - a customer adds a round trip that returns before it starts: bookings_return_after_pickup
+       ok 17 - an admin adds a round trip that returns before it starts: bookings_return_after_pickup
+       ok 18 - server code adds a round trip that returns before it starts: bookings_return_after_pickup
+       ok 19 - the database owner adds a round trip that returns before it starts: bookings_return_after_pickup
+       ok 20 - a customer adds a one-way trip with a return date: bookings_return_only_for_round_trip
+       ok 21 - an admin adds a one-way trip with a return date: bookings_return_only_for_round_trip
+       ok 22 - server code adds a one-way trip with a return date: bookings_return_only_for_round_trip
+       ok 23 - the database owner adds a one-way trip with a return date: bookings_return_only_for_round_trip
+       ok 24 - a customer adds a round trip with a return date: saved
+       ok 25 - an admin adds a round trip with a return date: saved
+       ok 26 - server code adds a round trip with a return date: saved
+       ok 27 - the database owner adds a round trip with a return date: saved
+       ok 28 - an admin cannot remove the return date of a round trip
+       ok 29 - an admin cannot turn a one-way trip into a round trip without a return date
+       ok 30 - server code cannot remove the return date of a round trip
+       ok 31 - server code cannot turn a one-way trip into a round trip without a return date
+       ok 32 - the database owner cannot remove the return date of a round trip
+       ok 33 - the database owner cannot turn a one-way trip into a round trip without a return date
+       ok 34 - a booking cannot be with two suppliers at once
+       ok 35 - an assignment cannot use another supplier's driver
+       ok 36 - an assignment cannot use another supplier's vehicle
+       ok 37 - a vehicle cannot be active under two suppliers
+       ok 38 - a driver cannot be active under two suppliers
+       ok 39 - a supplier cannot have the same driver twice
+       ok 40 - deleting a login cannot wipe out booking records
+       ok 41 - nor a supplier's records
+       ok 42 - a login without any bookings can be deleted
+       ok 43 - and its personal details go with it
+       ok 44 - editing a record updates its "updated" time and keeps its creation time
+       ok 45 - every table with an "updated" time keeps it up to date automatically
+ok   08_chat_and_notifications_test.sql: 32 passed, 0 failed
+       ok 1 - customer A reads only messages in their own chats
+       ok 2 - a message is signed with the sender's own account
+       ok 3 - nobody can send a message as someone else
+       ok 4 - nobody can write in someone else's booking chat
+       ok 5 - nobody can write in someone else's support chat
+       ok 6 - a sent message cannot be edited
+       ok 7 - a sent message cannot be deleted
+       ok 8 - a blank message is refused
+       ok 9 - a customer can open the chat of their own booking
+       ok 10 - but not of someone else's booking
+       ok 11 - nor a support chat in someone else's name
+       ok 12 - a chat is about a booking or about support, never both
+       ok 13 - a finished booking still has its chat page
+       ok 14 - but no more messages can be sent after the trip
+       ok 15 - a driver cannot read support chats or other bookings' chats
+       ok 16 - the assigned driver can write to the customer
+       ok 17 - a driver cannot keep messaging a customer after the trip
+       ok 18 - when the booking moves to someone else, the old driver can no longer read the chat
+       ok 19 - nor write in it
+       ok 20 - the new driver can read it
+       ok 21 - an admin can answer a support chat
+       ok 22 - but cannot write as the customer
+       ok 23 - a person reads only their own notifications
+       ok 24 - and can mark only their own as read
+       ok 25 - a notification's text cannot be changed
+       ok 26 - nobody can send a fake notification
+       ok 27 - server code can send one
+       ok 28 - nobody can register a phone in someone else's name
+       ok 29 - nobody can remove someone else's phone
+       ok 30 - the phone now belongs to customer B
+       ok 31 - and no longer receives customer A's notifications
+       ok 32 - a person can remove their own phone when signing out
+ok   09_data_rules_test.sql: 73 passed, 0 failed
+       ok 1 - profiles refuses phone = '9876543210'
+       ok 2 - profiles refuses phone = '+91 9876543210'
+       ok 3 - profiles refuses phone = '+0919876543210'
+       ok 4 - profiles refuses full_name = '   '
+       ok 5 - profiles refuses full_name = repeat('x', 101)
+       ok 6 - customers refuses city = '   '
+       ok 7 - customers refuses city = repeat('x', 101)
+       ok 8 - suppliers refuses business_name = ' x '
+       ok 9 - suppliers refuses business_name = repeat('x', 121)
+       ok 10 - suppliers refuses city = '   '
+       ok 11 - suppliers refuses city = repeat('x', 101)
+       ok 12 - vehicle_types refuses id = 'Mini Bus'
+       ok 13 - vehicle_types refuses name = '   '
+       ok 14 - vehicle_types refuses name = repeat('x', 51)
+       ok 15 - drivers refuses full_name = '   '
+       ok 16 - drivers refuses full_name = repeat('x', 101)
+       ok 17 - drivers refuses phone = '9876543210'
+       ok 18 - drivers refuses license_number = 'UP80'
+       ok 19 - drivers refuses license_number = 'up80 20110012345'
+       ok 20 - drivers refuses license_number = repeat('X', 26)
+       ok 21 - vehicles refuses registration_number = 'UP 80 AB 1234'
+       ok 22 - vehicles refuses registration_number = 'up80ab1234'
+       ok 23 - vehicles refuses model = '   '
+       ok 24 - vehicles refuses model = repeat('x', 81)
+       ok 25 - bookings refuses pickup_address = '   '
+       ok 26 - bookings refuses pickup_address = repeat('x', 301)
+       ok 27 - bookings refuses drop_address = '   '
+       ok 28 - bookings refuses drop_address = repeat('x', 301)
+       ok 29 - bookings refuses notes = repeat('x', 501)
+       ok 30 - bookings refuses status_note = repeat('x', 501)
+       ok 31 - bookings refuses return_at = pickup_at + interval '1 day'
+       ok 32 - bookings refuses trip_type = 'round_trip'
+       ok 33 - bookings refuses trip_type = 'round_trip', return_at = pickup_at
+       ok 34 - bookings refuses trip_type = 'round_trip', return_at = 'infinity'
+       ok 35 - bookings refuses pickup_at = 'infinity'
+       ok 36 - bookings refuses fare_amount = 0
+       ok 37 - bookings refuses fare_amount = -100
+       ok 38 - bookings refuses fare_amount = 'NaN'
+       ok 39 - bookings refuses fare_amount = 10000000
+       ok 40 - bookings refuses fare_amount = null
+       ok 41 - booking_assignments refuses ended_at = assigned_at - interval '1 second'
+       ok 42 - booking_assignments refuses supplier_id = gen_random_uuid(), driver_id = null, vehicle_id = null
+       ok 43 - payments refuses amount = 0
+       ok 44 - payments refuses amount = -100
+       ok 45 - payments refuses amount = 'NaN'
+       ok 46 - payments refuses amount = 10000000
+       ok 47 - payments refuses note = repeat('x', 501)
+       ok 48 - payments refuses upi_reference = '12345'
+       ok 49 - payments refuses upi_reference = '4123 4567 8901'
+       ok 50 - payments refuses method = 'cash'
+       ok 51 - notifications refuses title = '   '
+       ok 52 - notifications refuses title = repeat('x', 121)
+       ok 53 - notifications refuses body = '   '
+       ok 54 - notifications refuses body = repeat('x', 501)
+       ok 55 - push_tokens refuses token = 'short'
+       ok 56 - push_tokens refuses token = repeat('x', 301)
+       ok 57 - conversations refuses booking_id = null, support_user_id = null
+       ok 58 - conversations refuses booking_id = tests.id('b_confirmed'), support_user_id = tests.id('customer_a')
+       ok 59 - messages refuses body = '   '
+       ok 60 - messages refuses body = repeat('x', 2001)
+       ok 61 - every data rule is tested above, including any added later
+       ok 62 - full_name = 'श्याम सुंदर'
+       ok 63 - phone = '+919876543210'
+       ok 64 - license_number = 'UP80 20110012345'
+       ok 65 - license_number = 'DL-0420110149646'
+       ok 66 - registration_number = 'UP80AB1234'
+       ok 67 - registration_number = 'DL1CAB1234'
+       ok 68 - registration_number = '22BH1234AA'
+       ok 69 - upi_reference = '412345678901'
+       ok 70 - trip_type = 'round_trip', return_at = pickup_at + interval '1 hour'
+       ok 71 - everything that points to another record is a real link, so it cannot point to nothing
+       ok 72 - deleting another record never deletes bookings, assignments, history or payments
+       ok 73 - only the listed details may be left empty
+ok   10_login_test.sql: 11 passed, 0 failed
+       ok 1 - a password set before the number was verified stops working once it is verified
+       ok 2 - a password set after that is kept
+       ok 3 - a signed-out visitor cannot use up the messages of a number
+       ok 4 - neither can a signed-in person
+       ok 5 - a number gets 5 messages an hour
+       ok 6 - other numbers are not affected
+       ok 7 - the server function cannot read the list of numbers
+       ok 8 - an hour later it gets 5 more
+       ok 9 - but never more than 10 a day
+       ok 10 - the next day it works again
+       ok 11 - numbers are not kept longer than a day
+ok   11_admin_second_step_test.sql: 19 passed, 0 failed
+       ok 1 - an admin who passed the second step has admin rights
+       ok 2 - an admin has no rights with a token that has no word about the second step
+       ok 3 - an admin has no rights with a token that has an empty second step
+       ok 4 - an admin has no rights with a token that has only the first step
+       ok 5 - an admin has no rights with a token that has the second step only in the account details
+       ok 6 - an admin has no rights with a token that has the second step only in the list of sign-in methods
+       ok 7 - only is_admin() decides, and my_role() tells the app which screens to show; nothing else reads the admin list
+       ok 8 - nobody can be put on the admin list without an authenticator app
+       ok 9 - the command in the README does not do it either
+       ok 10 - an app that was never confirmed with a code does not count, and neither do codes by SMS
+       ok 11 - once the authenticator app is set up, the owner can add the person
+       ok 12 - who then has admin rights after the second step
+       ok 13 - being tied to codes by SMS gives no rights
+       ok 14 - being tied to an app that was never confirmed gives no rights
+       ok 15 - being tied to someone else's app gives no rights
+       ok 16 - being tied to their own confirmed app does
+       ok 17 - removing the authenticator app ends admin rights at once, even in a session that passed the second step
+       ok 18 - and takes the person off the admin list
+       ok 19 - an app that is set up later does not bring the rights back
+ok   12_unauthorized_access_test.sql: 142 passed, 0 failed
+       ok 1 - every table is covered here, including any added later
+       ok 2 - actions: closed to an admin who skipped the second step
+       ok 3 - actions: closed to customer B
+       ok 4 - actions: closed to a blocked customer
+       ok 5 - actions: closed to a driver of supplier two
+       ok 6 - actions: closed to a sign-in without a profile
+       ok 7 - actions: closed to a supplier who is not approved yet
+       ok 8 - actions: closed to supplier two
+       ok 9 - actions: closed to a signed-out visitor
+       ok 10 - private.admins: closed to an admin who skipped the second step
+       ok 11 - private.admins: closed to customer B
+       ok 12 - private.admins: closed to a blocked customer
+       ok 13 - private.admins: closed to a driver of supplier two
+       ok 14 - private.admins: closed to a sign-in without a profile
+       ok 15 - private.admins: closed to a supplier who is not approved yet
+       ok 16 - private.admins: closed to supplier two
+       ok 17 - private.admins: closed to a signed-out visitor
+       ok 18 - private.otp_messages: closed to an admin who skipped the second step
+       ok 19 - private.otp_messages: closed to customer B
+       ok 20 - private.otp_messages: closed to a blocked customer
+       ok 21 - private.otp_messages: closed to a driver of supplier two
+       ok 22 - private.otp_messages: closed to a sign-in without a profile
+       ok 23 - private.otp_messages: closed to a supplier who is not approved yet
+       ok 24 - private.otp_messages: closed to supplier two
+       ok 25 - private.otp_messages: closed to a signed-out visitor
+       ok 26 - public.booking_assignments: closed to an admin who skipped the second step
+       ok 27 - public.booking_assignments: closed to customer B
+       ok 28 - public.booking_assignments: closed to a blocked customer
+       ok 29 - public.booking_assignments: closed to a driver of supplier two
+       ok 30 - public.booking_assignments: closed to a sign-in without a profile
+       ok 31 - public.booking_assignments: closed to a supplier who is not approved yet
+       ok 32 - public.booking_assignments: closed to supplier two
+       ok 33 - public.booking_assignments: closed to a signed-out visitor
+       ok 34 - public.booking_status_history: closed to an admin who skipped the second step
+       ok 35 - public.booking_status_history: closed to customer B
+       ok 36 - public.booking_status_history: closed to a blocked customer
+       ok 37 - public.booking_status_history: closed to a driver of supplier two
+       ok 38 - public.booking_status_history: closed to a sign-in without a profile
+       ok 39 - public.booking_status_history: closed to a supplier who is not approved yet
+       ok 40 - public.booking_status_history: closed to supplier two
+       ok 41 - public.booking_status_history: closed to a signed-out visitor
+       ok 42 - public.bookings: closed to an admin who skipped the second step
+       ok 43 - public.bookings: closed to customer B
+       ok 44 - public.bookings: closed to a blocked customer
+       ok 45 - public.bookings: closed to a driver of supplier two
+       ok 46 - public.bookings: closed to a sign-in without a profile
+       ok 47 - public.bookings: closed to a supplier who is not approved yet
+       ok 48 - public.bookings: closed to supplier two
+       ok 49 - public.bookings: closed to a signed-out visitor
+       ok 50 - public.conversations: closed to an admin who skipped the second step
+       ok 51 - public.conversations: closed to customer B
+       ok 52 - public.conversations: closed to a blocked customer
+       ok 53 - public.conversations: closed to a driver of supplier two
+       ok 54 - public.conversations: closed to a sign-in without a profile
+       ok 55 - public.conversations: closed to a supplier who is not approved yet
+       ok 56 - public.conversations: closed to supplier two
+       ok 57 - public.conversations: closed to a signed-out visitor
+       ok 58 - public.customers: closed to an admin who skipped the second step
+       ok 59 - public.customers: closed to customer B
+       ok 60 - public.customers: closed to a blocked customer
+       ok 61 - public.customers: closed to a driver of supplier two
+       ok 62 - public.customers: closed to a sign-in without a profile
+       ok 63 - public.customers: closed to a supplier who is not approved yet
+       ok 64 - public.customers: closed to supplier two
+       ok 65 - public.customers: closed to a signed-out visitor
+       ok 66 - public.drivers: closed to an admin who skipped the second step
+       ok 67 - public.drivers: closed to customer B
+       ok 68 - public.drivers: closed to a blocked customer
+       ok 69 - public.drivers: closed to a driver of supplier two
+       ok 70 - public.drivers: closed to a sign-in without a profile
+       ok 71 - public.drivers: closed to a supplier who is not approved yet
+       ok 72 - public.drivers: closed to supplier two
+       ok 73 - public.drivers: closed to a signed-out visitor
+       ok 74 - public.messages: closed to an admin who skipped the second step
+       ok 75 - public.messages: closed to customer B
+       ok 76 - public.messages: closed to a blocked customer
+       ok 77 - public.messages: closed to a driver of supplier two
+       ok 78 - public.messages: closed to a sign-in without a profile
+       ok 79 - public.messages: closed to a supplier who is not approved yet
+       ok 80 - public.messages: closed to supplier two
+       ok 81 - public.messages: closed to a signed-out visitor
+       ok 82 - public.notifications: closed to an admin who skipped the second step
+       ok 83 - public.notifications: closed to customer B
+       ok 84 - public.notifications: closed to a blocked customer
+       ok 85 - public.notifications: closed to a driver of supplier two
+       ok 86 - public.notifications: closed to a sign-in without a profile
+       ok 87 - public.notifications: closed to a supplier who is not approved yet
+       ok 88 - public.notifications: closed to supplier two
+       ok 89 - public.notifications: closed to a signed-out visitor
+       ok 90 - public.payments: closed to an admin who skipped the second step
+       ok 91 - public.payments: closed to customer B
+       ok 92 - public.payments: closed to a blocked customer
+       ok 93 - public.payments: closed to a driver of supplier two
+       ok 94 - public.payments: closed to a sign-in without a profile
+       ok 95 - public.payments: closed to a supplier who is not approved yet
+       ok 96 - public.payments: closed to supplier two
+       ok 97 - public.payments: closed to a signed-out visitor
+       ok 98 - public.profiles: closed to an admin who skipped the second step
+       ok 99 - public.profiles: closed to customer B
+       ok 100 - public.profiles: closed to a blocked customer
+       ok 101 - public.profiles: closed to a driver of supplier two
+       ok 102 - public.profiles: closed to a sign-in without a profile
+       ok 103 - public.profiles: closed to a supplier who is not approved yet
+       ok 104 - public.profiles: closed to supplier two
+       ok 105 - public.profiles: closed to a signed-out visitor
+       ok 106 - public.push_tokens: closed to an admin who skipped the second step
+       ok 107 - public.push_tokens: closed to customer B
+       ok 108 - public.push_tokens: closed to a blocked customer
+       ok 109 - public.push_tokens: closed to a driver of supplier two
+       ok 110 - public.push_tokens: closed to a sign-in without a profile
+       ok 111 - public.push_tokens: closed to a supplier who is not approved yet
+       ok 112 - public.push_tokens: closed to supplier two
+       ok 113 - public.push_tokens: closed to a signed-out visitor
+       ok 114 - public.suppliers: closed to an admin who skipped the second step
+       ok 115 - public.suppliers: closed to customer B
+       ok 116 - public.suppliers: closed to a blocked customer
+       ok 117 - public.suppliers: closed to a driver of supplier two
+       ok 118 - public.suppliers: closed to a sign-in without a profile
+       ok 119 - public.suppliers: closed to a supplier who is not approved yet
+       ok 120 - public.suppliers: closed to supplier two
+       ok 121 - public.suppliers: closed to a signed-out visitor
+       ok 122 - public.vehicle_types: closed to an admin who skipped the second step
+       ok 123 - public.vehicle_types: closed to customer B
+       ok 124 - public.vehicle_types: closed to a blocked customer
+       ok 125 - public.vehicle_types: closed to a driver of supplier two
+       ok 126 - public.vehicle_types: closed to a sign-in without a profile
+       ok 127 - public.vehicle_types: closed to a supplier who is not approved yet
+       ok 128 - public.vehicle_types: closed to supplier two
+       ok 129 - public.vehicle_types: closed to a signed-out visitor
+       ok 130 - public.vehicles: closed to an admin who skipped the second step
+       ok 131 - public.vehicles: closed to customer B
+       ok 132 - public.vehicles: closed to a blocked customer
+       ok 133 - public.vehicles: closed to a driver of supplier two
+       ok 134 - public.vehicles: closed to a sign-in without a profile
+       ok 135 - public.vehicles: closed to a supplier who is not approved yet
+       ok 136 - public.vehicles: closed to supplier two
+       ok 137 - public.vehicles: closed to a signed-out visitor
+       ok 138 - customer A can read their own records in these tables
+       ok 139 - supplier one can in these, so between them every table is shown to be readable by the right person
+       ok 140 - an admin who passed the second step can add bookings and change these details
+       ok 141 - an admin who passed the second step can do all of these actions
+       ok 142 - and the invited driver can accept their own invite
+
+12 files: 575 checks passed, 0 checks failed
+
+====================================================================================================
+2. Rules broken on purpose
+====================================================================================================
+Each rule, right, check and table setting was removed or weakened, one at a time. "Noticed" means that a test failed.
+
+functions: 65 rules broken, 65 noticed, 0 missed, 6/6 untouched copies passed (14 s)
+rights: 121 rules broken, 121 noticed, 0 missed, 6/6 untouched copies passed (23 s)
+policies: 73 rules broken, 73 noticed, 0 missed, 6/6 untouched copies passed (14 s)
+tables: 87 rules broken, 87 noticed, 0 missed, 6/6 untouched copies passed (22 s)
+constraints: 61 rules broken, 61 noticed, 0 missed, 6/6 untouched copies passed (16 s)
+
+====================================================================================================
+3. Admin second step on the real Supabase Auth server v2.200.0
+====================================================================================================
+
+ok   signing in by OTP gives a first-step token
+ok   the owner cannot add a person who has no authenticator app
+ok   and that person has no admin rights
+ok   Supabase bug 2872 is present: a phone-only account cannot register an app (500 unexpected_failure)
+ok   the owner puts a label address on the account
+ok   that address cannot be used to sign in with a password (email_provider_disabled)
+ok   that address cannot be used to sign in with a link by email (email_provider_disabled)
+ok   that address cannot be used to sign in with a password reset by email (email_provider_disabled)
+ok   a new authenticator app starts unconfirmed, and the owner still cannot add the person
+ok   a wrong code is refused
+ok   the right code gives a second-step token
+ok   that alone does not make anyone an admin
+ok   now the owner can add the person
+ok   the second-step token has admin rights
+ok   signing in again by OTP still works for that account
+ok   a new sign-in by OTP is only a first-step token
+ok   it has no admin rights
+ok   although the app is told that this is an admin account
+ok   they cannot register their own app (insufficient_aal)
+ok   they cannot remove the admin's app (insufficient_aal)
+ok   they cannot set a password (insufficient_aal)
+ok   they cannot change the phone number (insufficient_aal)
+ok   guessing a code fails
+ok   account details can be edited by anyone, and change nothing
+ok   a token edited to say "second step" is rejected
+ok   the admin can remove their own app
+ok   a token from before still says "second step" and is not expired
+ok   but its admin rights are gone at once
+ok   and the person is off the admin list
+ok   a newly registered app works
+ok   but gives no admin rights until the owner adds the person again
+ok   which the owner can do
+ok   a customer who passed the second step is still a customer
+ok   a second step by SMS cannot be set up (mfa_phone_enroll_not_enabled)
+
+34 passed, 0 failed
+
+====================================================================================================
+4. The gap in the version before this review (commit 683882a), on the same server
+====================================================================================================
+
+ok   reviewed version: the owner adds a person who has not set up an authenticator app yet
+ok   someone else signs in with that phone number, and has no admin rights yet
+ok   Supabase bug 2872 happens to stop them for now (500)
+ok   once the bug is fixed, or the account has an email address, they register their own app
+ok   GAP: and are now an admin
+
+5 as described, 0 not
+
+====================================================================================================
+5. Login flow on the same server, with a stand-in for MSG91
+====================================================================================================
+
+ok   sign-up OTP sent
+ok   OTP is 6 digits
+ok   second OTP inside 60s refused
+      {
+  code: 429,
+  error_code: 'over_sms_send_rate_limit',
+  msg: 'For security purposes, you can only request this after 59 seconds.'
+}
+ok   wrong OTP refused
+ok   OTP refused after 5 minutes
+ok   OTP accepted at 4m50s
+ok   token lasts 1 hour
+ok   OTP works only once
+ok   weak password refused
+ok   password without number refused
+ok   password set
+ok   stored as bcrypt: $2a$10$
+ok   login works
+ok   wrong password refused
+ok   unknown number gives the same answer
+ok   refresh gives a new pair
+ok   old refresh token refused
+ok   logout
+ok   session unusable after logout
+ok   other phone stays signed in
+ok   reset for unknown number sends nothing
+ok   reset OTP sent
+ok   reset saves password
+ok   old password stops
+ok   new password works
+ok   reset signs out other phones
+ok   day-old session cannot change password
+ok   stranger pre-registers a number
+ok   cannot log in unverified
+ok   owner verifies
+ok   stranger password is dead
+ok   6th OTP in an hour refused
+      {
+  code: 429,
+  error_code: 'unknown',
+  msg: 'Too many OTP requests for this number'
+}
+ok   other numbers unaffected
+ok   foreign number refused
+ok   MSG91 failure is reported
+ok   and can be retried at once
+ok   OTP guessing limited per address, after 30
+ok   password guessing limited per address, 30 let through
+ok   app key cannot call the limit function
+ok   no OTP in function log
+40 ok, 0 failed
+
+====================================================================================================
+6. The send-sms function by itself
+====================================================================================================
+
+running 6 tests from ./handler_test.ts
+sends the OTP that Supabase made through MSG91 ... ok (68ms)
+refuses a request that Supabase did not sign ... ok (3ms)
+refuses numbers outside India ... ok (880µs)
+sends nothing once the number reached its limit ... ok (957µs)
+sends nothing when the limit cannot be checked ... ok (2ms)
+reports an MSG91 error that arrives as 200 OK, without logging the OTP ... ok (1ms)
+
+ok | 6 passed | 0 failed (95ms)
+
+====================================================================================================
+7. Rehearsal of "supabase db push" on an empty server on this computer
+====================================================================================================
+The address and secret of the SMS hook were made up for this rehearsal.
+
+$ supabase db push --dry-run
+Target: local stack (127.0.0.1:54322)
+DRY RUN: migrations will *not* be pushed to the database.
+Would push these migrations:
+ • 20261227180000_foundation.sql
+ • 20261227180100_people.sql
+ • 20261227180200_fleet.sql
+ • 20261227180300_bookings.sql
+ • 20261227180400_notifications_and_chat.sql
+ • 20261227180500_access_rules.sql
+ • 20261227180600_app_actions.sql
+ • 20261228120000_login.sql
+Finished supabase db push.
+(exit 0)
+
+$ supabase db push --yes
+Target: local stack (127.0.0.1:54322)
+Applying migration 20261227180000_foundation.sql...
+Applying migration 20261227180100_people.sql...
+Applying migration 20261227180200_fleet.sql...
+Applying migration 20261227180300_bookings.sql...
+Applying migration 20261227180400_notifications_and_chat.sql...
+Applying migration 20261227180500_access_rules.sql...
+Applying migration 20261227180600_app_actions.sql...
+Applying migration 20261228120000_login.sql...
+Finished supabase db push.
+(exit 0)
+
+$ supabase db push --dry-run
+Target: local stack (127.0.0.1:54322)
+DRY RUN: migrations will *not* be pushed to the database.
+Local database is up to date.
+(exit 0)
+
+recorded as applied: 8 ["foundation","people","fleet","bookings","notifications_and_chat","access_rules","app_actions","login"]
+after the push: 575 checks passed, 0 checks failed
+
+====================================================================================================
+8. Sign-up written by Supabase's own database role, and all tests on a server with closed default rights
+====================================================================================================
+
+automatic rights left before the migrations: 0
+closed defaults: 575 checks passed, 0 checks failed
+
+signed in to the database as supabase_auth_admin
+OTP asked for                      no profile
+OTP verified                       {"phone":"+911000000501","status":"active","customer":true}
+signed in again, fake role sent    {"phone":"+911000000501","status":"active","customer":true}
+number change asked for            {"phone":"+911000000501","status":"active","customer":true}
+new number verified                {"phone":"+911000000502","status":"active","customer":true}
+account soft deleted               {"phone":null,"status":"active","customer":true}
+account fully deleted              no profile
+Auth role reading public.profiles: refused (42501)
+Auth role reading public.bookings: refused (42501)
+Auth role reading private.admins: refused (42501)
+
+====================================================================================================
+9. Two people changing the same record at the same moment
+====================================================================================================
+
+ok  pending   confirm + confirm2: done, then refused: No pending booking found (waited) => confirmed, fare 1000.00, current assignments 0
+ok  pending   confirm + cancel: done, then done (waited) => cancelled, fare 1000.00, current assignments 0
+ok  pending   cancel + confirm: done, then refused: No pending booking found (waited) => cancelled, fare -, current assignments 0
+ok  confirmed assign1 + assign2: done, then done (waited) => assigned, fare 500.00, current assignments 1
+ok  confirmed assign1 + assign1: done, then done (waited) => assigned, fare 500.00, current assignments 1
+ok  confirmed assign1 + cancel: done, then done (waited) => cancelled, fare 500.00, current assignments 1
+ok  confirmed cancel + assign1: done, then refused: No confirmed booking found (waited) => cancelled, fare 500.00, current assignments 0
+ok  assigned  assign2 + start: done, then refused: No assigned booking found (waited) => assigned, fare 500.00, current assignments 1
+ok  assigned  start + assign2: done, then refused: No confirmed booking found (waited) => on_trip, fare 500.00, current assignments 1
+ok  assigned  unassign + start: done, then refused: No assigned booking found (waited) => confirmed, fare 500.00, current assignments 0
+ok  assigned  start + unassign: done, then refused: No assigned booking found (waited) => on_trip, fare 500.00, current assignments 1
+ok  assigned  cancel + start: done, then refused: No assigned booking found (waited) => cancelled, fare 500.00, current assignments 1
+ok  assigned  start + cancel: done, then refused: No booking found that you can cancel (waited) => on_trip, fare 500.00, current assignments 1
+ok  assigned  unassign + crew: done, then refused: No assigned booking found (waited) => confirmed, fare 500.00, current assignments 0
+ok  assigned  crew + unassign: done, then done (waited) => confirmed, fare 500.00, current assignments 0
+ok  assigned  assign2 + crew: done, then refused: No assigned booking found (waited) => assigned, fare 500.00, current assignments 1
+ok  assigned  crew + start: done, then refused: No assigned booking found (waited) => assigned, fare 500.00, current assignments 1
+ok  assigned  start + crew: done, then refused: No assigned booking found (waited) => on_trip, fare 500.00, current assignments 1
+ok  assigned  start + start: done, then refused: No assigned booking found (waited) => on_trip, fare 500.00, current assignments 1
+ok  assigned  fare + start: done, then done (waited) => on_trip, fare 7777.00, current assignments 1
+ok  on_trip   complete + complete: done, then refused: No trip in progress found (waited) => completed, fare 500.00, current assignments 1
+ok  on_trip   complete + adminCancel: done, then refused: No booking found that you can cancel (waited) => completed, fare 500.00, current assignments 1
+ok  on_trip   adminCancel + complete: done, then refused: No trip in progress found (waited) => cancelled, fare 500.00, current assignments 1
+ok  pending   upi + upi: done, then refused: duplicate key value violates unique constraint "payments_upi_reference_key" (waited) => pending, fare -, current assignments 0, payments 1
+ok  pending   car1 + car2: done, then refused: duplicate key value violates unique constraint "vehicles_active_registration_key" (waited) => pending, fare -, current assignments 0
+ok  pending   accept + accept: done, then done (waited) => pending, fare -, current assignments 0
+
+26 pairs, 0 with wrong data
+
+====================================================================================================
+10. Supabase's own database checker
+====================================================================================================
+The second list is a control: with a badly made table added, the checker does report it.
+
+== our migrations: 26 findings
+INFO unused_index (24)
+    Index `suppliers_status_idx` on table `public.suppliers` has not been used
+    Index `drivers_supplier_id_idx` on table `public.drivers` has not been used
+    Index `drivers_profile_id_idx` on table `public.drivers` has not been used
+    Index `vehicles_supplier_id_idx` on table `public.vehicles` has not been used
+    Index `vehicles_vehicle_type_id_idx` on table `public.vehicles` has not been used
+    Index `bookings_customer_id_idx` on table `public.bookings` has not been used
+    Index `bookings_status_idx` on table `public.bookings` has not been used
+    Index `bookings_vehicle_type_id_idx` on table `public.bookings` has not been used
+    Index `booking_assignments_booking_id_idx` on table `public.booking_assignments` has not been used
+    Index `booking_assignments_supplier_id_idx` on table `public.booking_assignments` has not been used
+    Index `booking_assignments_driver_id_idx` on table `public.booking_assignments` has not been used
+    Index `booking_assignments_vehicle_id_idx` on table `public.booking_assignments` has not been used
+    Index `booking_assignments_assigned_by_idx` on table `public.booking_assignments` has not been used
+    Index `booking_status_history_booking_id_idx` on table `public.booking_status_history` has not been used
+    Index `booking_status_history_changed_by_idx` on table `public.booking_status_history` has not been used
+    Index `payments_booking_id_idx` on table `public.payments` has not been used
+    Index `payments_recorded_by_idx` on table `public.payments` has not been used
+    Index `notifications_recipient_id_idx` on table `public.notifications` has not been used
+    Index `notifications_booking_id_idx` on table `public.notifications` has not been used
+    Index `push_tokens_profile_id_idx` on table `public.push_tokens` has not been used
+    Index `messages_conversation_id_idx` on table `public.messages` has not been used
+    Index `messages_sender_id_idx` on table `public.messages` has not been used
+    Index `otp_messages_phone_idx` on table `private.otp_messages` has not been used
+    Index `otp_messages_created_at_idx` on table `private.otp_messages` has not been used
+INFO rls_enabled_no_policy (2)
+    Table `private.admins` has RLS enabled, but no policies exist
+    Table `private.otp_messages` has RLS enabled, but no policies exist
+
+== control with a bad table: 28 findings
+INFO no_primary_key (1)
+    Table `public.bad` does not have a primary key
+INFO unused_index (24)
+    Index `suppliers_status_idx` on table `public.suppliers` has not been used
+    Index `drivers_supplier_id_idx` on table `public.drivers` has not been used
+    Index `drivers_profile_id_idx` on table `public.drivers` has not been used
+    Index `vehicles_supplier_id_idx` on table `public.vehicles` has not been used
+    Index `vehicles_vehicle_type_id_idx` on table `public.vehicles` has not been used
+    Index `bookings_customer_id_idx` on table `public.bookings` has not been used
+    Index `bookings_status_idx` on table `public.bookings` has not been used
+    Index `bookings_vehicle_type_id_idx` on table `public.bookings` has not been used
+    Index `booking_assignments_booking_id_idx` on table `public.booking_assignments` has not been used
+    Index `booking_assignments_supplier_id_idx` on table `public.booking_assignments` has not been used
+    Index `booking_assignments_driver_id_idx` on table `public.booking_assignments` has not been used
+    Index `booking_assignments_vehicle_id_idx` on table `public.booking_assignments` has not been used
+    Index `booking_assignments_assigned_by_idx` on table `public.booking_assignments` has not been used
+    Index `booking_status_history_booking_id_idx` on table `public.booking_status_history` has not been used
+    Index `booking_status_history_changed_by_idx` on table `public.booking_status_history` has not been used
+    Index `payments_booking_id_idx` on table `public.payments` has not been used
+    Index `payments_recorded_by_idx` on table `public.payments` has not been used
+    Index `notifications_recipient_id_idx` on table `public.notifications` has not been used
+    Index `notifications_booking_id_idx` on table `public.notifications` has not been used
+    Index `push_tokens_profile_id_idx` on table `public.push_tokens` has not been used
+    Index `messages_conversation_id_idx` on table `public.messages` has not been used
+    Index `messages_sender_id_idx` on table `public.messages` has not been used
+    Index `otp_messages_phone_idx` on table `private.otp_messages` has not been used
+    Index `otp_messages_created_at_idx` on table `private.otp_messages` has not been used
+INFO rls_enabled_no_policy (2)
+    Table `private.admins` has RLS enabled, but no policies exist
+    Table `private.otp_messages` has RLS enabled, but no policies exist
+ERROR rls_disabled_in_public (1)
+    Table `public.bad` is public, but RLS has not been enabled.
+
+====================================================================================================
+11. Search for keys and passwords
+====================================================================================================
+The matches are harmless: "service_role" is the name of a database role, the two tokens were made up for the tests,
+and the long text is a web address.
+
+== Project folder (all files, also ignored ones; without node_modules and .git): 86 files read, 30 matches
+  long random text (1)
+     docs/OTP-LOGIN.md: in/sites/default/files/2025-11/Directions_18112025_0
+  the words service_role (27)
+     docs/SECURITY-REVIEW.md: service_role  x2
+     mobile/.env.example: service_role
+     supabase/functions/send-sms/index.ts: SERVICE_ROLE
+     supabase/local-test/supabase-environment.sql: service_role  x8
+     supabase/migrations/20261227180000_foundation.sql: service_role  x3
+     supabase/migrations/20261227180500_access_rules.sql: service_role  x2
+     supabase/migrations/20261228120000_login.sql: service_role  x3
+     supabase/tests/01_locked_by_default_test.sql: service_role  x3
+     supabase/tests/fixtures.psql: service_role  x4
+  password or secret written in code (2)
+     supabase/tests/08_chat_and_notifications_test.sql: token = 'test-token-customer-b'
+     supabase/tests/08_chat_and_notifications_test.sql: token = 'test-token-customer-a'
+
+== Everything Git has ever stored, also what no commit uses any more: 65 files read, 21 matches
+  the words service_role (19)
+     supabase/migrations/20261227180500_access_rules.sql: service_role  x2
+     supabase/migrations/20261227180000_foundation.sql: service_role  x3
+     supabase/tests/fixtures.psql: service_role  x4
+     supabase/local-test/supabase-environment.sql: service_role  x8
+     supabase/tests/01_locked_by_default_test.sql: service_role  x2
+  password or secret written in code (2)
+     supabase/tests/08_chat_and_notifications_test.sql: token = 'test-token-customer-b'
+     supabase/tests/08_chat_and_notifications_test.sql: token = 'test-token-customer-a'
+  file names ever committed that look like secrets: none
+
+== APK Shri Shyam Taxi.apk: 677 files read, 0 matches
+  app code in the APK: 1065616 bytes; mentions supabase: 0 ; msg91: 0 ; http addresses of this project: none
+
+Test build for Android with made-up secrets in its .env:
+7 files in the built app
+  in the app     EXPO_PUBLIC_SUPABASE_URL
+  in the app     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  not in the app SUPABASE_SERVICE_ROLE_KEY
+  not in the app SUPABASE_SECRET_KEY
+  not in the app MSG91_AUTH_KEY
+  not in the app SEND_SMS_HOOK_SECRET
+
+Test build for iOS with made-up secrets in its .env:
+7 files in the built app
+  in the app     EXPO_PUBLIC_SUPABASE_URL
+  in the app     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  not in the app SUPABASE_SERVICE_ROLE_KEY
+  not in the app SUPABASE_SECRET_KEY
+  not in the app MSG91_AUTH_KEY
+  not in the app SEND_SMS_HOOK_SECRET

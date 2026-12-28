@@ -20,15 +20,24 @@ as $$
   select id from public.profiles where id = (select auth.uid()) and status = 'active';
 $$;
 
--- Admin rights need both: being on the private admin list, and having passed the second sign-in
--- step (authenticator app code, "aal2"). Knowing or taking over a phone number is not enough.
+-- Admin rights need both: having passed the second sign-in step (authenticator app code, "aal2"),
+-- and being on the private admin list with an authenticator app that still exists. Knowing or
+-- taking over a phone number or a password is not enough.
 create function private.is_admin()
 returns boolean
 language sql stable security definer
 set search_path = ''
 as $$
   select coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
-    and exists (select 1 from private.admins where profile_id = (select auth.uid()));
+    and exists (
+      select 1
+      from private.admins a
+      join auth.mfa_factors f on f.id = a.authenticator_id
+      where a.profile_id = (select auth.uid())
+        and f.user_id = a.profile_id
+        and f.factor_type = 'totp'
+        and f.status = 'verified'
+    );
 $$;
 
 -- The signed-in person's supplier account, if an admin has approved it.
@@ -220,7 +229,7 @@ grant select,
   )
   on public.bookings to authenticated;
 
-create policy "Customers read own; supplier and driver read assigned; admins read all"
+create policy "Customers read own; supplier, driver read assigned; admins all"
 on public.bookings for select to authenticated
 using (
   customer_id = (select private.active_user_id())
@@ -249,7 +258,7 @@ with check ((select private.is_admin()));
 
 grant select on public.booking_assignments to authenticated;
 
-create policy "Supplier and driver read own current assignment; admins read all"
+create policy "Supplier and driver read current assignment; admins read all"
 on public.booking_assignments for select to authenticated
 using (
   (

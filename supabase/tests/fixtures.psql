@@ -84,6 +84,16 @@ begin
 end;
 $$;
 
+-- An authenticator app that Supabase Auth has registered for a person.
+create function tests.add_authenticator(
+  p_name text, p_person text, p_type auth.factor_type default 'totp',
+  p_status auth.factor_status default 'verified'
+) returns void
+language sql as $$
+  insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
+  values (tests.id(p_name), tests.id(p_person), p_type, p_status, now(), now());
+$$;
+
 create function tests.booking_status(p_booking text) returns text
 language sql as $$ select status::text from public.bookings where id = tests.id(p_booking) $$;
 
@@ -122,7 +132,8 @@ begin
   update public.profiles set full_name = 'Customer A' where id = tests.id('customer_a');
   update public.profiles set full_name = 'Customer B' where id = tests.id('customer_b');
   update public.profiles set status = 'blocked' where id = tests.id('customer_blocked');
-  insert into private.admins (profile_id) values (tests.id('admin'));
+  perform tests.add_authenticator('admin_app', 'admin');
+  insert into private.admins (profile_id, authenticator_id) values (tests.id('admin'), tests.id('admin_app'));
 
   insert into public.suppliers (id, business_name, city, status) values
     (tests.id('supplier_one'), 'Supplier One Cabs', 'Agra', 'approved'),

@@ -41,8 +41,13 @@ create index suppliers_status_idx on public.suppliers (status);
 
 -- Being in this list is one half of admin access; private.is_admin() checks the other half.
 -- Only the project owner can add a row, from the Supabase dashboard. No app action can.
+--
+-- Each admin is tied to one authenticator app, which must exist before they are added. Otherwise
+-- whoever got hold of an admin's phone number first could set up their own and become the admin.
+-- Removing the app in Supabase Auth also removes the admin.
 create table private.admins (
   profile_id uuid primary key references public.profiles (id) on delete cascade,
+  authenticator_id uuid not null unique references auth.mfa_factors (id) on delete cascade,
   created_at timestamptz not null default now()
 );
 
@@ -57,6 +62,9 @@ alter table public.profiles enable row level security;
 alter table public.customers enable row level security;
 alter table public.suppliers enable row level security;
 revoke all on public.profiles, public.customers, public.suppliers from anon, authenticated;
+
+-- No rules follow for this one: nobody reads or changes it through the API.
+alter table private.admins enable row level security;
 
 -- Supabase creates the login record when an OTP is requested, before it is verified.
 -- Waiting for the verified phone keeps unverified numbers out of our tables.

@@ -53,6 +53,8 @@ insert into wrong_data values
   ('bookings_return_only_for_round_trip', 'bookings', $$return_at = pickup_at + interval '1 day'$$),
   ('bookings_return_only_for_round_trip', 'bookings', $$trip_type = 'round_trip'$$),
   ('bookings_return_after_pickup', 'bookings', $$trip_type = 'round_trip', return_at = pickup_at$$),
+  ('bookings_dates_are_real', 'bookings', $$trip_type = 'round_trip', return_at = 'infinity'$$),
+  ('bookings_dates_are_real', 'bookings', $$pickup_at = 'infinity'$$),
   ('bookings_fare_range', 'bookings', $$fare_amount = 0$$),
   ('bookings_fare_range', 'bookings', $$fare_amount = -100$$),
   ('bookings_fare_range', 'bookings', $$fare_amount = 'NaN'$$),

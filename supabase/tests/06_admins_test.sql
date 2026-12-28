@@ -1,5 +1,5 @@
 -- Admins manage all business data, through rights that are still limited.
--- (03_accounts_and_roles_test.sql covers an admin who has not passed the second sign-in step.)
+-- (11_admin_second_step_test.sql covers an admin who has not passed the second sign-in step.)
 begin;
 \ir fixtures.psql
 select no_plan();

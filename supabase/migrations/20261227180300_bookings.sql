@@ -23,6 +23,8 @@ create table public.bookings (
   constraint bookings_status_note_length check (char_length(status_note) <= 500),
   constraint bookings_return_only_for_round_trip check ((trip_type = 'round_trip') = (return_at is not null)),
   constraint bookings_return_after_pickup check (return_at > pickup_at),
+  -- Postgres accepts "infinity" as a date, which would count as a return date without being one.
+  constraint bookings_dates_are_real check (isfinite(pickup_at) and isfinite(return_at)),
   -- The upper limit also rejects "NaN", which Postgres counts as larger than every number.
   constraint bookings_fare_range check (fare_amount > 0 and fare_amount < 10000000),
   constraint bookings_fare_set_when_confirmed check (

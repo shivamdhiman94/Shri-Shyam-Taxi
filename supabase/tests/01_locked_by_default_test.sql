@@ -72,10 +72,11 @@ order by relname;
 
 select is_empty(
   $$
-    select relname from pg_class
-    where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity
+    select oid::regclass from pg_class
+    where relnamespace in ('public'::regnamespace, 'private'::regnamespace)
+      and relkind in ('r', 'p') and not relrowsecurity
   $$,
-  'row level security is on for every table'
+  'row level security is on for every table, including the private ones'
 );
 
 select is_empty(
@@ -198,12 +199,47 @@ select bag_eq(
   'the app can call only the listed actions'
 );
 
+select bag_eq(
+  $$
+    select p.proname::text from pg_proc p
+    where p.pronamespace = 'private'::regnamespace
+      and has_function_privilege('authenticated', p.oid, 'execute')
+  $$,
+  $$
+    values ('active_user_id'), ('is_admin'), ('my_role'), ('my_supplier_id'), ('my_driver_id'),
+      ('my_assigned_booking_ids'), ('confirm_booking'), ('assign_booking'), ('unassign_booking'),
+      ('set_trip_crew'), ('start_trip'), ('complete_trip'), ('cancel_booking'), ('trip_details'),
+      ('my_driver_invites'), ('accept_driver_invite'), ('register_push_token')
+  $$,
+  'signed-in people can run only the listed internal functions, each of which checks who is asking'
+);
+
 select is_empty(
   $$
     select p.oid::regprocedure from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.prosecdef
   $$,
   'no action the app calls directly runs with the owner''s rights'
+);
+
+select bag_eq(
+  $$
+    select p.proname::text from pg_proc p
+    where p.pronamespace = 'private'::regnamespace and p.prosecdef
+      and not has_function_privilege('authenticated', p.oid, 'execute')
+      and not has_function_privilege('service_role', p.oid, 'execute')
+  $$,
+  $$ values ('handle_verified_phone'), ('log_booking_status') $$,
+  'only two functions run with the owner''s rights and can be called by nobody, both by a trigger'
+);
+
+select is_empty(
+  $$
+    select p.oid::regprocedure from pg_proc p
+    where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+      and (p.prosrc ~* '\mexecute\M' or pg_get_userbyid(p.proowner) <> 'postgres')
+  $$,
+  'every function belongs to the database owner, and none runs text as SQL'
 );
 
 select is_empty(

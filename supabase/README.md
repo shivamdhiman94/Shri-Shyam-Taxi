@@ -3,8 +3,10 @@
 The database for the Shri Shyam Taxi app, made for Supabase (PostgreSQL 17).
 
 **Status:** tested on one computer only. Nothing here has been applied to a Supabase project.
+The [security review](../docs/SECURITY-REVIEW.md) has the results, and
+[Login and OTP](../docs/OTP-LOGIN.md) explains how people sign in.
 
-- `migrations/` creates the tables, access rules and actions. The 7 files run in order.
+- `migrations/` creates the tables, access rules and actions. The files run in order.
 - `tests/` proves that people cannot see or change what is not theirs.
 - `local-test/` runs those tests.
 
@@ -13,7 +15,8 @@ The database for the Shri Shyam Taxi app, made for Supabase (PostgreSQL 17).
 ```bash
 cd supabase/local-test
 npm install
-npm test
+npm test            # a line for each test file
+npm test -- --all   # also the name of every check
 ```
 
 This starts a temporary PostgreSQL server on your computer, applies every migration, runs every
@@ -28,7 +31,7 @@ There is no "role" field that someone could change. The role follows from these 
 | Customer | Everyone whose phone number was verified by OTP |
 | Supplier | An admin approved their application |
 | Driver | They accepted the invite of an approved supplier |
-| Admin | They are on the private admin list, and passed the second sign-in step (authenticator app code) |
+| Admin | They are on the private admin list together with their own authenticator app, and passed the second sign-in step with a code from it |
 
 Blocking someone ends their access at once. It does not affect admins, so one admin cannot lock out
 another. The business support number has no special rights.
@@ -76,16 +79,53 @@ another. The business support number has no special rights.
 
 ## Make someone an admin
 
-Only the project owner can do this, in the SQL editor of the Supabase dashboard. The person must have
-signed in to the app once.
+Only the project owner can do this, in the SQL editor of the Supabase dashboard. Every admin is tied to
+one authenticator app, so the app is set up first. Otherwise, whoever got hold of the admin's phone number
+could set up their own.
 
-```sql
-insert into private.admins (profile_id)
-select id from public.profiles where phone = '+91XXXXXXXXXX';
-```
+1. The person signs up in the app like any customer.
+2. Give the account a label address. Supabase cannot register an authenticator app for an account without
+   an email address ([bug 2872](https://github.com/supabase/auth/issues/2872)). Nobody can receive mail at
+   this address or sign in with it.
 
-They then need to set up an authenticator app. That screen is not built yet. To remove an admin,
-delete their row from `private.admins`.
+   ```sql
+   update auth.users set email = phone || '@admin.invalid'
+   where phone = '91XXXXXXXXXX' and email is null;
+   ```
+
+3. The person sets up their authenticator app and enters a code from it. (This screen is not built yet.)
+4. Ask the person whether that was them. Then add them. This must return one row:
+
+   ```sql
+   insert into private.admins (profile_id, authenticator_id)
+   select p.id, f.id
+   from public.profiles p
+   join auth.mfa_factors f on f.user_id = p.id and f.factor_type = 'totp' and f.status = 'verified'
+   where p.phone = '+91XXXXXXXXXX'
+   returning profile_id;
+   ```
+
+**To remove an admin**, delete their row from `private.admins`. Do this at once if they lose their phone or
+SIM card.
+
+**For a new phone**, open the person under Authentication > Users and choose "Remove MFA factors". That also
+takes them off the admin list. Then repeat steps 3 and 4.
+
+## Apply to a Supabase project
+
+Only after the owner has approved it. With the Supabase CLI, version 3:
+
+1. Create the project in the region South Asia (Mumbai). Under "Data access", keep "Enable Data API" on and the other
+   two options off. The migrations turn on RLS and give access themselves. With "Enable RLS on new tables
+   automatically" on, they also work, but Supabase adds a function of its own and 5 of the tests report it.
+2. In the terminal, set `SEND_SMS_HOOK_URI` (`https://<project-ref>.supabase.co/functions/v1/send-sms`) and
+   `SEND_SMS_HOOK_SECRET`. `config.jsonc` reads them, and the CLI stops without them.
+3. `supabase link <project-ref>`, then `supabase db push --remote --dry-run`. This only lists the migrations.
+4. `supabase db push --remote` applies them. Without `--remote` it means a database on this computer.
+5. `supabase db advisors --remote --level info` runs Supabase's own checks. About our tables, expect only notes on
+   unused indexes, and on the two private tables having no rules.
+6. With only the publishable key, call the API and confirm that every table and action is refused.
+7. Continue with the login settings in [functions/send-sms/README.md](functions/send-sms/README.md).
 
 ## When changing the database later
 
