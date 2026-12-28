@@ -1,4 +1,4 @@
-// Run with: npx deno test supabase/functions/send-sms
+// Run with: npx deno test --config supabase/functions/send-sms/deno.json supabase/functions/send-sms
 // MSG91 and the database are stand-ins here. No message is sent.
 import { Webhook } from 'standardwebhooks';
 import { handle, type Settings } from './handler.ts';

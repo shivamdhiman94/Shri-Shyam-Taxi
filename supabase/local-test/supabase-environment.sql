@@ -40,6 +40,7 @@ create table auth.users (
   aud varchar(255),
   role varchar(255),
   email varchar(255),
+  encrypted_password varchar(255),
   phone text unique,
   phone_confirmed_at timestamptz,
   phone_change text default '',
