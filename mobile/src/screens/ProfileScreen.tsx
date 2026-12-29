@@ -4,40 +4,56 @@ import { Icon, type IconName } from '../components/Icon';
 import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
 import type { Account, Role } from '../types';
+import type { InfoPage } from './InfoScreen';
 
+export type ProfilePage = InfoPage | 'Drivers' | 'Vehicles' | 'Transactions' | 'Earnings' | 'Codes';
 type Props = {
   account: Account;
   onPersonal: () => void;
   onSupplier: () => void;
   onAbout: () => void;
   onAdmin: () => void;
+  onOpen: (page: ProfilePage) => void;
   onLogout: () => void;
 };
 // Without "roles", everyone sees the item. Hiding one protects nothing: the database checks every action.
 type Item = { icon: IconName; label: string; value?: string; onPress?: () => void; roles?: Role[] };
 
-export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmin, onLogout }: Props) {
+export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmin, onOpen, onLogout }: Props) {
   const personal: Item[] = [
     { icon: 'account-lock', label: 'Personal Information', onPress: onPersonal },
     { icon: 'star-circle', label: 'My Network' },
     { icon: 'percent-circle', label: 'Offers & Contest' },
-    { icon: 'account-tie-hat', label: 'Manage Drivers', roles: ['supplier'] },
-    { icon: 'car', label: 'Manage Vehicles', roles: ['supplier'] },
-    { icon: 'credit-card', label: 'Payment Methods', roles: ['customer', 'supplier'] },
+    { icon: 'account-tie-hat', label: 'Manage Drivers', onPress: () => onOpen('Drivers'), roles: ['supplier'] },
+    { icon: 'car', label: 'Manage Vehicles', onPress: () => onOpen('Vehicles'), roles: ['supplier'] },
+    {
+      icon: 'credit-card',
+      label: 'Payment Methods',
+      onPress: () => onOpen('Payment Methods'),
+      roles: ['customer', 'supplier'],
+    },
     { icon: 'google-translate', label: 'Language', value: 'English' },
-    { icon: 'cash-sync', label: 'Transactions', roles: ['customer', 'supplier'] },
+    {
+      icon: 'cash-sync',
+      label: 'Transactions',
+      onPress: () => onOpen(account.role === 'supplier' ? 'Earnings' : 'Transactions'),
+      roles: ['customer', 'supplier'],
+    },
   ];
   const general: Item[] = [
     { icon: 'information', label: 'About Us', onPress: onAbout },
     { icon: 'lock', label: 'Privacy Policy' },
-    { icon: 'puzzle', label: 'App Tutorials' },
+    { icon: 'puzzle', label: 'App Tutorials', onPress: () => onOpen('App Tutorials') },
     { icon: 'check-decagram', label: 'Become a verified supplier', onPress: onSupplier, roles: ['customer'] },
-    { icon: 'headset', label: 'Help & Support' },
+    { icon: 'headset', label: 'Help & Support', onPress: () => onOpen('Help & Support') },
+    ...(account.maySetUpCodes
+      ? [{ icon: 'shield-key' as const, label: 'Authenticator App', onPress: () => onOpen('Codes') }]
+      : []),
     { icon: 'view-dashboard', label: 'Admin Panel', onPress: onAdmin, roles: ['admin'] },
     { icon: 'logout', label: 'Logout', onPress: onLogout },
   ];
   const forRole = (items: Item[]) => items.filter(({ roles }) => !roles || roles.includes(account.role));
-  const soon = (label: string) => Alert.alert(label, 'This page will be available in the full app.');
+  const soon = (label: string) => Alert.alert(label, 'This is not available yet.');
 
   return (
     <>

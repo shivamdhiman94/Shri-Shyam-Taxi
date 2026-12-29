@@ -1,124 +1,107 @@
-import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect } from 'react';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { loadChats, openChat } from '../api/chat';
+import { onChange } from '../api/live';
+import { Button } from '../components/Button';
 import { Header } from '../components/Header';
 import { Icon } from '../components/Icon';
+import { Notice } from '../components/Notice';
 import { Segment } from '../components/Segment';
-import { useBack } from '../components/useBack';
+import { shortMoment } from '../data/bookingRules';
+import { useAction } from '../data/useAction';
+import { useEvery, usePages } from '../data/useLoad';
 import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
-import type { Chat, ChatTab } from '../types';
+import type { Chat, ChatTab, Role } from '../types';
 
 type Props = {
-  chats: Chat[];
+  role: Role;
   chatTab: ChatTab;
   setChatTab: (tab: ChatTab) => void;
-  sent: Record<string, string[]>;
-  onSend: (chatId: string, text: string) => void;
+  onOpen: (chatId: string) => void;
 };
 
 const tabs: ChatTab[] = ['Posted', 'Received'];
 
-// Demo chat: messages stay on this phone and are not sent to anyone.
-export function ChatScreen({ chats, chatTab, setChatTab, sent, onSend }: Props) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = chats.find((chat) => chat.id === openId);
-  if (open) {
-    return (
-      <Conversation
-        chat={open}
-        sent={sent[open.id] ?? []}
-        onSend={(text) => onSend(open.id, text)}
-        onBack={() => setOpenId(null)}
-      />
-    );
-  }
+// "Posted" holds the chats about the person's own bookings and their support chat, "Received" those that others began.
+export function ChatScreen({ role, chatTab, setChatTab, onOpen }: Props) {
+  const list = usePages(async (last?: Chat) => {
+    const { chats, more } = await loadChats(last?.at ?? undefined);
+    return { items: chats, more };
+  });
+  const { busy, run } = useAction();
+  useEffect(() => onChange('messages', undefined, () => void list.again(true)), []);
+  useEvery(20, () => void list.again(true));
+
+  const shown = list.items?.filter((chat) => chat.received === (chatTab === 'Received'));
+  const hasSupport = list.items?.some((chat) => chat.kind === 'support');
+  // Admins are the support themselves.
+  const support = () => void run('Chat not opened', () => openChat('support'), onOpen);
+  const more = async () => {
+    const problem = await list.loadMore();
+    if (problem) Alert.alert('Could not load more', problem);
+  };
 
   return (
     <>
       <Header title="Chats" />
       <Segment options={tabs} value={chatTab} onChange={setChatTab} />
-      <View style={[styles.card, s.list]}>
-        {chats
-          .filter((chat) => chat.tab === chatTab)
-          .map((chat, i) => (
-            <Pressable
-              key={chat.id}
-              accessibilityRole="button"
-              onPress={() => setOpenId(chat.id)}
-              style={[s.chat, i > 0 && s.line]}
-            >
-              <View style={s.photo}>
-                <Image
-                  source={chat.photo}
-                  style={{ width: '100%', height: '100%' }}
-                  resizeMode={chat.id === 'rajesh' ? 'contain' : 'cover'}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.name} numberOfLines={1}>
-                  {chat.name}
-                </Text>
-                <Text style={s.last} numberOfLines={1}>
-                  {sent[chat.id]?.at(-1) ?? chat.last}
-                </Text>
-              </View>
-              <View style={s.right}>
-                <Text style={s.time}>{chat.time}</Text>
-                {chat.unread > 0 && (
-                  <View style={[styles.round, s.unread]}>
-                    <Text style={s.unreadText}>{chat.unread}</Text>
-                  </View>
-                )}
-              </View>
-            </Pressable>
-          ))}
-      </View>
+      <Notice
+        problem={list.problem}
+        loading={!list.items}
+        onRetry={() => void list.again()}
+        empty={shown?.length === 0 && 'No chats yet'}
+      />
+      {shown && shown.length > 0 && <ChatList chats={shown} onOpen={onOpen} />}
+      {list.more && <Button title={list.adding ? 'Loading...' : 'Load More'} onPress={() => void more()} />}
+      {list.items && !hasSupport && chatTab === 'Posted' && role !== 'admin' && (
+        <Button title={busy ? 'Opening...' : 'Chat with Support'} onPress={support} />
+      )}
     </>
   );
 }
 
-type ConversationProps = { chat: Chat; sent: string[]; onSend: (text: string) => void; onBack: () => void };
-
-function Conversation({ chat, sent, onSend, onBack }: ConversationProps) {
-  const [text, setText] = useState('');
-  useBack(onBack);
-  const send = () => {
-    if (!text.trim()) return;
-    onSend(text.trim());
-    setText('');
-  };
+export function ChatList({ chats, onOpen }: { chats: Chat[]; onOpen: (chatId: string) => void }) {
   return (
-    <>
-      <Header title={chat.name} onBack={onBack} />
-      <View style={[styles.card, s.bubble]}>
-        <Text style={s.message}>{chat.last}</Text>
-      </View>
-      {sent.map((message, i) => (
-        <View key={i} style={[styles.card, s.bubble, s.mine]}>
-          <Text style={[s.message, { color: C.white }]}>{message}</Text>
-        </View>
-      ))}
-      <View style={s.write}>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          onSubmitEditing={send}
-          placeholder="Type a message..."
-          placeholderTextColor={C.muted}
-          accessibilityLabel="Type a message"
-          style={[styles.card, s.input]}
-        />
+    <View style={[styles.card, s.list]}>
+      {chats.map((chat, i) => (
         <Pressable
+          key={chat.id}
           accessibilityRole="button"
-          accessibilityLabel="Send"
-          style={[styles.round, s.send]}
-          onPress={send}
+          accessibilityLabel={`${chat.title}, ${chat.unread} unread`}
+          onPress={() => onOpen(chat.id)}
+          style={[s.chat, i > 0 && s.line]}
         >
-          <Icon name="ion:send" size={20} color={C.white} />
+          <View style={s.photo}>
+            {chat.kind === 'support' && !chat.received ? (
+              <Image source={require('../../assets/app/logo-badge.png')} style={s.fill} resizeMode="cover" />
+            ) : chat.kind === 'customer_driver' && !chat.received ? (
+              <Image source={require('../../assets/app/car-right.png')} style={s.fill} resizeMode="contain" />
+            ) : (
+              <Icon name="account" size={36} color={C.navy} />
+            )}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.name} numberOfLines={1}>
+              {chat.title}
+            </Text>
+            <Text style={s.last} numberOfLines={1}>
+              {chat.lastIsMine ? 'You: ' : ''}
+              {chat.last}
+            </Text>
+            {chat.booking !== null && <Text style={s.booking}>ID:{chat.booking}</Text>}
+          </View>
+          <View style={s.right}>
+            {chat.at && <Text style={s.time}>{shortMoment(chat.at)}</Text>}
+            {chat.unread > 0 && (
+              <View style={[styles.round, s.unread]}>
+                <Text style={s.unreadText}>{Math.min(chat.unread, 99)}</Text>
+              </View>
+            )}
+          </View>
         </Pressable>
-      </View>
-      <Text style={s.note}>Demo only — messages are not sent to another user.</Text>
-    </>
+      ))}
+    </View>
   );
 }
 
@@ -126,18 +109,21 @@ const s = StyleSheet.create({
   list: { marginHorizontal: -8, paddingHorizontal: 12 },
   chat: { flexDirection: 'row', alignItems: 'center', height: 92, gap: 16 },
   line: { borderTopWidth: 1, borderTopColor: C.border },
-  photo: { width: 58, height: 58, borderRadius: 29, overflow: 'hidden', backgroundColor: '#DCDADF' },
+  photo: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#DCDADF',
+  },
+  fill: { width: '100%', height: '100%' },
   name: { fontFamily: F.semi, fontSize: 16.5, color: C.text },
   last: { fontFamily: F.regular, fontSize: 15, color: '#33395F', marginTop: 5 },
+  booking: { fontFamily: F.regular, fontSize: 12.5, color: C.muted, marginTop: 3 },
   right: { alignSelf: 'stretch', alignItems: 'flex-end', paddingTop: 22, gap: 8 },
   time: { fontFamily: F.regular, fontSize: 12.5, color: C.text },
-  unread: { width: 23, height: 23, backgroundColor: '#FB5607' },
+  unread: { minWidth: 23, height: 23, paddingHorizontal: 4, backgroundColor: '#FB5607' },
   unreadText: { fontFamily: F.semi, fontSize: 12, color: C.white },
-  bubble: { alignSelf: 'flex-start', maxWidth: '86%', padding: 13, marginTop: 10 },
-  mine: { alignSelf: 'flex-end', backgroundColor: C.orange },
-  message: { fontFamily: F.regular, fontSize: 15, color: C.text },
-  write: { flexDirection: 'row', gap: 10, marginTop: 20 },
-  input: { flex: 1, height: 50, paddingHorizontal: 16, fontFamily: F.regular, fontSize: 15, color: C.text },
-  send: { width: 50, height: 50, backgroundColor: C.plus },
-  note: { fontFamily: F.regular, fontSize: 12, color: C.muted, textAlign: 'center', marginTop: 14 },
 });

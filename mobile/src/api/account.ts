@@ -14,8 +14,9 @@ const PROFILE = 'full_name, phone, status, customers(city), suppliers(business_n
 // itself. Throws when the server gives no answer.
 export async function loadAccount(): Promise<Account | 'blocked' | 'signedOut'> {
   const { data } = await server().auth.getSession();
-  const id = data.session?.user.id;
-  if (!id) return 'signedOut';
+  const user = data.session?.user;
+  if (!user) return 'signedOut';
+  const { id } = user;
 
   const [role, profile] = await Promise.all([
     server().rpc('my_role'),
@@ -40,10 +41,12 @@ export async function loadAccount(): Promise<Account | 'blocked' | 'signedOut'> 
       city: suppliers.city,
       status: suppliers.status,
     },
+    // Nobody signs up with an address. The owner adds one as a label: "Make someone an admin" in supabase/README.md.
+    maySetUpCodes: Boolean(user.email) && role.data !== 'admin',
   };
 }
 
-const failed = (status: number) =>
+export const failed = (status: number) =>
   new AppProblem(status === 0 ? NO_CONNECTION : 'Something went wrong. Please try again.');
 
 // Each change below names the one person it is for. An admin may edit everyone, so without that it would change

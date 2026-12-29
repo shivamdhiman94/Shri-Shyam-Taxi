@@ -1,12 +1,14 @@
 import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { loadAccount } from '../api/account';
+import { CodeNeeded } from '../api/action';
+import { forgetPhone } from '../api/notifications';
 import { AppProblem, NO_CONNECTION, server, supabase } from '../api/supabase';
 import type { Account } from '../types';
 import { forgetSession, rememberSession, SESSION_KEY, sessionStorage } from './sessionStorage';
 
 export const BLOCKED = 'This account is blocked. Please contact support: 8433062980';
 
-function explain(error: unknown): AppProblem {
+export function explain(error: unknown): AppProblem {
   if (error instanceof AppProblem) return error;
   if (isAuthRetryableFetchError(error) && !error.status) {
     return new AppProblem(NO_CONNECTION);
@@ -23,6 +25,11 @@ function explain(error: unknown): AppProblem {
         return new AppProblem('This OTP is wrong or has expired.');
       case 'weak_password':
         return new AppProblem('Please choose a stronger password.');
+      case 'insufficient_aal':
+        return new CodeNeeded('Enter the code from your authenticator app first.');
+      case 'mfa_verification_failed':
+      case 'mfa_verification_rejected':
+        return new AppProblem('This code is wrong or too old. Please enter the current one.');
       case 'user_banned':
         return new AppProblem(BLOCKED);
     }
@@ -123,7 +130,12 @@ export async function logOut() {
   const saved = await sessionStorage.getItem(SESSION_KEY);
   await forgetSession();
   const token = saved ? (JSON.parse(saved) as { access_token?: string }).access_token : undefined;
-  if (token) void supabase?.auth.admin.signOut(token, 'local').catch(() => undefined);
+  if (!token) return;
+  // This phone gets no more notifications for the person.
+  void forgetPhone(token)
+    .catch(() => undefined)
+    .then(() => supabase?.auth.admin.signOut(token, 'local'))
+    .catch(() => undefined);
 }
 
 export type Restored = 'signedIn' | 'signedOut' | 'blocked' | 'offline';

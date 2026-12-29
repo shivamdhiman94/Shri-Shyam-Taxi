@@ -15,7 +15,9 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
+import { CodeNeeded } from '../api/action';
 import { checkOtp, logOut, sendOtp, setPassword, type OtpPurpose } from '../auth/auth';
+import { enterCode } from '../auth/codes';
 import {
   isGoodPassword,
   isMobileNumber,
@@ -36,9 +38,11 @@ type Props = {
 // Sign Up and Forgot Password are the same three steps: mobile number, OTP, new password.
 export function VerifyPhoneScreen({ purpose, phone, setPhone, onBack, onLogin }: Props) {
   const window = useWindowDimensions();
-  const [step, setStep] = useState<'phone' | 'otp' | 'password'>('phone');
+  const [step, setStep] = useState<'phone' | 'otp' | 'password' | 'code'>('phone');
   const [otp, setOtp] = useState('');
   const [hadAccount, setHadAccount] = useState(purpose === 'forgotPassword');
+  // From the authenticator app. Only accounts that have one are asked.
+  const [code, setCode] = useState('');
   const [password, setPasswordText] = useState('');
   const [repeated, setRepeated] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -56,7 +60,7 @@ export function VerifyPhoneScreen({ purpose, phone, setPhone, onBack, onLogin }:
   const goBack = () => {
     if (busy) return;
     // After the OTP the person is signed in, but the login only counts once a password is set.
-    if (step === 'password') void logOut();
+    if (step === 'password' || step === 'code') void logOut();
     onBack();
   };
   useEffect(() => {
@@ -115,6 +119,25 @@ export function VerifyPhoneScreen({ purpose, phone, setPhone, onBack, onLogin }:
       return;
     }
     void run(async () => {
+      try {
+        await setPassword(password, true);
+      } catch (error) {
+        if (!(error instanceof CodeNeeded)) throw error;
+        setCode('');
+        setStep('code');
+        return;
+      }
+      onLogin();
+    });
+  };
+
+  const verifyCode = () => {
+    if (code.length !== 6) {
+      Alert.alert('Enter code', 'Please enter the 6-digit code.');
+      return;
+    }
+    void run(async () => {
+      await enterCode(code);
       await setPassword(password, true);
       onLogin();
     });
@@ -125,6 +148,7 @@ export function VerifyPhoneScreen({ purpose, phone, setPhone, onBack, onLogin }:
     phone: purpose === 'signUp' ? 'Create Account' : 'Forgot Password?',
     otp: 'Enter OTP',
     password: 'Set Password',
+    code: 'Enter Code',
   }[step];
   const subtitle = {
     phone: 'We will send an OTP to your mobile number',
@@ -136,6 +160,7 @@ export function VerifyPhoneScreen({ purpose, phone, setPhone, onBack, onLogin }:
       purpose === 'signUp' && hadAccount
         ? 'This number already has an account. Set a new password for it.'
         : PASSWORD_HINT,
+    code: 'Please enter the code from your authenticator app',
   }[step];
 
   return (
@@ -230,6 +255,20 @@ export function VerifyPhoneScreen({ purpose, phone, setPhone, onBack, onLogin }:
                     onPress={() => setShowPassword(!showPassword)}
                   />
                 </View>
+              </>
+            )}
+
+            {step === 'code' && (
+              <>
+                <Input
+                  label="Code"
+                  value={code}
+                  onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, 6))}
+                  keyboardType="number-pad"
+                  autoFocus
+                  onSubmitEditing={verifyCode}
+                />
+                <MainButton title="Save and Login" busy={busy} onPress={verifyCode} />
               </>
             )}
 

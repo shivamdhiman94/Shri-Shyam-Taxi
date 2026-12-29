@@ -1,40 +1,54 @@
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AssignedDriver } from '../components/AssignedDriver';
+import { Button } from '../components/Button';
 import { Icon, type IconName } from '../components/Icon';
 import { Route } from '../components/Route';
 import { SearchBar } from '../components/SearchBar';
+import { isActive, momentText, rupees, shortPlace, statusColor, statusLabel } from '../data/bookingRules';
+import { vehicleName } from '../data/vehicles';
 import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
 import type { Booking } from '../types';
+import type { InfoPage } from './InfoScreen';
 
+export type Stat = { icon: IconName; value: string; label: string };
 type Props = {
   name: string | null;
-  bookings: Booking[];
+  stats: Stat[];
+  // There are notifications that were not read yet.
+  hasNews: boolean;
+  onNotifications: () => void;
+  onInfo: (page: InfoPage) => void;
+  // Shown above everything else, when there is something to do.
+  children?: ReactNode;
+  // For admins, who find the bookings elsewhere.
+  onAdmin?: () => void;
+  // The person's own latest bookings, the newest first. Empty until they are loaded.
+  bookings: Booking[] | null;
+  // Shown above the bookings: that they are loading, or why they could not be loaded.
+  notice: ReactNode;
   search: string;
   setSearch: (text: string) => void;
+  // Search and filter open the full list.
+  onSearch: () => void;
+  onFilter: () => void;
+  onOpen: (booking: Booking) => void;
+  onViewAll: () => void;
+  // Missing for people who cannot book.
+  onCreate?: () => void;
 };
 
-const stats: { icon: IconName; value: string; label: string }[] = [
-  { icon: 'car', value: '12', label: 'Active Bookings' },
-  { icon: 'currency-inr', value: '₹48,000', label: 'Monthly Earnings' },
-  { icon: 'car', value: '8', label: 'Vehicles' },
-];
-const quick: { icon: IconName; label: string }[] = [
+const quick: { icon: IconName; label: string; page?: InfoPage }[] = [
   { icon: 'shield-check', label: 'Car\nInsurance' },
-  { icon: 'play-box', label: 'Tutorial\nVideos' },
-  { icon: 'scale-balance', label: 'Rules &\nRegulations' },
+  { icon: 'play-box', label: 'Tutorial\nVideos', page: 'App Tutorials' },
+  { icon: 'scale-balance', label: 'Rules &\nRegulations', page: 'Rules & Regulations' },
 ];
-const statusColor: Record<string, string> = { Open: C.green, Ended: C.orange };
-const later = (title: string) => Alert.alert(title, 'This section will be available in the full app.');
+const later = (title: string) => Alert.alert(title, 'This is not available yet.');
 
-export function MarketScreen({ name, bookings, search, setSearch }: Props) {
-  const [showAll, setShowAll] = useState(false);
-  const text = search.trim().toLowerCase();
-  const found = bookings.filter((b) =>
-    [b.id, b.from, b.to].some((value) => value.toLowerCase().includes(text)),
-  );
-  const shown = showAll || text ? found : found.slice(0, 1);
-
+export function MarketScreen(p: Props) {
+  const { name, bookings, notice, search, setSearch, onSearch, onFilter, onOpen, onViewAll, onCreate } = p;
+  const { stats, hasNews, onNotifications, onInfo, onAdmin, children } = p;
   return (
     <>
       <View style={s.hello}>
@@ -49,12 +63,12 @@ export function MarketScreen({ name, bookings, search, setSearch }: Props) {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Notifications"
+          accessibilityLabel={hasNews ? 'Notifications, new' : 'Notifications'}
           hitSlop={12}
-          onPress={() => later('Notifications')}
+          onPress={onNotifications}
         >
           <Icon name="ion:notifications-outline" size={28} color={C.navy} />
-          <View style={s.dot} />
+          {hasNews && <View style={s.dot} />}
         </Pressable>
       </View>
 
@@ -72,15 +86,23 @@ export function MarketScreen({ name, bookings, search, setSearch }: Props) {
         ))}
       </View>
 
-      <SearchBar value={search} onChangeText={setSearch} placeholder="Search by booking ID..." />
+      {children}
+
+      <SearchBar
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search by booking ID..."
+        onSubmit={onSearch}
+        onFilter={onFilter}
+      />
 
       <View style={s.quickRow}>
-        {quick.map(({ icon, label }) => (
+        {quick.map(({ icon, label, page }) => (
           <Pressable
             key={label}
             accessibilityRole="button"
             style={[styles.card, s.quick]}
-            onPress={() => later(label.replace('\n', ' '))}
+            onPress={() => (page ? onInfo(page) : later(label.replace('\n', ' ')))}
           >
             <Icon name={icon} size={42} />
             <Text style={s.quickText}>{label}</Text>
@@ -89,42 +111,53 @@ export function MarketScreen({ name, bookings, search, setSearch }: Props) {
       </View>
 
       <View style={styles.sectionRow}>
-        <Text style={styles.sectionTitle}>Popular Bookings</Text>
-        <Pressable accessibilityRole="button" hitSlop={12} style={s.viewAll} onPress={() => setShowAll(!showAll)}>
-          <Text style={styles.link}>{showAll ? 'Show Less' : 'View All'}</Text>
-          {!showAll && <Icon name="ion:arrow-forward" size={16} />}
+        <Text style={styles.sectionTitle}>Recent Bookings</Text>
+        <Pressable accessibilityRole="button" hitSlop={12} style={s.viewAll} onPress={onViewAll}>
+          <Text style={styles.link}>View All</Text>
+          <Icon name="ion:arrow-forward" size={16} />
         </Pressable>
       </View>
 
-      {shown.map((b) => (
+      {notice}
+
+      {bookings?.map((b) => (
         <Pressable
           key={b.id}
           accessibilityRole="button"
           style={[styles.card, s.booking]}
-          onPress={() =>
-            Alert.alert(
-              'Booking details',
-              `Booking ${b.id}\n${b.from} to ${b.to}\n${b.vehicle}\n${b.day} @ ${b.time}`,
-            )
-          }
+          onPress={() => onOpen(b)}
         >
           <Image source={require('../../assets/app/car-right.png')} style={s.car} resizeMode="contain" />
           <View style={{ flex: 1 }}>
-            <View style={[styles.pill, s.status, { backgroundColor: statusColor[b.status] ?? C.red }]}>
-              <Text style={styles.pillText}>{b.status}</Text>
+            <View style={[styles.pill, s.status, { backgroundColor: statusColor(b) }]}>
+              <Text style={styles.pillText}>{statusLabel[b.status]}</Text>
             </View>
-            <Route from={b.from} to={b.to} />
+            <Route from={shortPlace(b.from)} to={shortPlace(b.to)} />
             <View style={s.meta}>
               <Icon name={b.trip === 'One Way' ? 'arrow-right-circle-outline' : 'sync-circle'} size={18} />
               <Text style={s.metaText}>{b.trip}</Text>
               <View style={s.metaLine} />
-              <Text style={s.metaText}>{b.vehicle}</Text>
+              <Text style={s.metaText}>{vehicleName(b.vehicle)}</Text>
             </View>
-            <Text style={s.price}>{b.amount}</Text>
+            {b.fare !== null && <Text style={s.price}>{rupees(b.fare)}</Text>}
+            {b.status === 'pending' && <Text style={[s.price, s.noPrice]}>Fare after confirmation</Text>}
+            {isActive(b) && (
+              <View style={{ marginTop: 10 }}>
+                <AssignedDriver driver={b.driver} />
+              </View>
+            )}
           </View>
         </Pressable>
       ))}
-      {shown.length === 0 && <Text style={[styles.muted, s.empty]}>No booking found.</Text>}
+      {bookings?.length === 0 && (
+        <View style={s.empty}>
+          <Text style={[styles.muted, { textAlign: 'center' }]}>
+            {onAdmin ? 'You find all bookings in the admin panel.' : 'No bookings yet'}
+          </Text>
+          {onAdmin && <Button title="Open Admin Panel" onPress={onAdmin} />}
+          {onCreate && <Button title="Create Booking" onPress={onCreate} />}
+        </View>
+      )}
 
       <Pressable
         accessibilityRole="button"
@@ -199,7 +232,8 @@ const s = StyleSheet.create({
   metaText: { fontFamily: F.medium, fontSize: 13.5, color: C.muted },
   metaLine: { width: 1.5, height: 15, backgroundColor: C.orange, marginHorizontal: 7 },
   price: { fontFamily: F.bold, fontSize: 21, color: C.orange, textAlign: 'right', marginTop: 10 },
-  empty: { textAlign: 'center', marginVertical: 24 },
+  noPrice: { fontSize: 14.5 },
+  empty: { marginTop: 12, marginBottom: 24 },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',

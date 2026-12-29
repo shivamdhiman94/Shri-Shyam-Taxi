@@ -23,7 +23,32 @@
     "owner": "shiva1021",
     "plugins": [
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "A driver can show the customer of the running trip where the car is.",
+          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FE9401",
+          "defaultChannel": "bookings"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "You can choose a photo to send in a chat or to add to a driver.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }
