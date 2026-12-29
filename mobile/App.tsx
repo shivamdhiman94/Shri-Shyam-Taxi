@@ -6,6 +6,7 @@ import { useFonts } from 'expo-font';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   ScrollView,
   StatusBar,
@@ -14,7 +15,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { hasAdminMenu, logOut, onLoggedOut, restoreLogin, type OtpPurpose } from './src/auth/auth';
+import {
+  BLOCKED,
+  currentAccount,
+  logOut,
+  onLoggedOut,
+  restoreLogin,
+  type OtpPurpose,
+} from './src/auth/auth';
 import { BottomNav } from './src/components/BottomNav';
 import { Button } from './src/components/Button';
 import { useBack } from './src/components/useBack';
@@ -32,7 +40,7 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { VerifyPhoneScreen } from './src/screens/VerifyPhoneScreen';
 import { C } from './src/theme/colors';
 import { styles } from './src/theme/styles';
-import type { BookingTab, ChatTab, Tab, TripType } from './src/types';
+import type { Account, BookingTab, ChatTab, Tab, TripType } from './src/types';
 
 export default function App() {
   return (
@@ -46,6 +54,7 @@ type Screen = 'loading' | 'offline' | 'login' | OtpPurpose | 'home';
 
 function Main() {
   const [screen, setScreen] = useState<Screen>('loading');
+  const [account, setAccount] = useState<Account | null>(null);
   const [phone, setPhone] = useState('');
   // If the font cannot be loaded, the app still opens with the phone's own font.
   const [fontsLoaded, fontError] = useFonts({
@@ -55,21 +64,31 @@ function Main() {
     Inter_700Bold,
   });
 
+  const enter = () => {
+    setAccount(currentAccount());
+    setScreen('home');
+  };
   const restore = () => {
     setScreen('loading');
     restoreLogin().then(
-      (result) => setScreen(result === 'signedIn' ? 'home' : result === 'offline' ? 'offline' : 'login'),
+      (result) => {
+        if (result === 'signedIn') return enter();
+        setScreen(result === 'offline' ? 'offline' : 'login');
+        if (result === 'blocked') Alert.alert('Login failed', BLOCKED);
+      },
       () => setScreen('login'),
     );
   };
   useEffect(restore, []);
   useEffect(() => onLoggedOut(() => setScreen((now) => (now === 'home' ? 'login' : now))), []);
 
-  if (screen === 'home' && (fontsLoaded || fontError)) {
+  if (screen === 'home' && account && (fontsLoaded || fontError)) {
     return (
       <Home
+        account={account}
         onLogout={() => {
           setPhone('');
+          setAccount(null);
           setScreen('login');
           void logOut();
         }}
@@ -83,7 +102,7 @@ function Main() {
         phone={phone}
         setPhone={setPhone}
         onBack={() => setScreen('login')}
-        onLogin={() => setScreen('home')}
+        onLogin={enter}
       />
     );
   }
@@ -92,7 +111,7 @@ function Main() {
       <LoginScreen
         phone={phone}
         setPhone={setPhone}
-        onLogin={() => setScreen('home')}
+        onLogin={enter}
         onSignUp={() => setScreen('signUp')}
         onForgotPassword={() => setScreen('forgotPassword')}
       />
@@ -113,10 +132,9 @@ function Main() {
 }
 
 // Screen state lives here so it is kept when the user switches tabs, and is gone after a logout.
-function Home({ onLogout }: { onLogout: () => void }) {
+function Home({ account, onLogout }: { account: Account; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('Market');
   const [page, setPage] = useState<'About' | 'Admin' | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [trip, setTrip] = useState<TripType>('One Way');
   const [vehicle, setVehicle] = useState('');
   const [pickup, setPickup] = useState('');
@@ -127,10 +145,6 @@ function Home({ onLogout }: { onLogout: () => void }) {
   const [chatTab, setChatTab] = useState<ChatTab>('Posted');
   const [sent, setSent] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState('');
-
-  useEffect(() => {
-    hasAdminMenu().then(setIsAdmin, () => undefined);
-  }, []);
 
   if (page === 'Admin') {
     return (
@@ -199,7 +213,7 @@ function Home({ onLogout }: { onLogout: () => void }) {
               )}
               {tab === 'Profile' && (
                 <ProfileScreen
-                  isAdmin={isAdmin}
+                  isAdmin={account.role === 'admin'}
                   onAbout={() => setPage('About')}
                   onAdmin={() => setPage('Admin')}
                   onLogout={onLogout}

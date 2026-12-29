@@ -1,3 +1,6 @@
+export type Role = 'customer' | 'supplier' | 'driver' | 'admin';
+// The signed-in person. The name is empty until they enter one. The phone number starts with +91.
+export type Account = { id: string; role: Role; name: string | null; phone: string | null };
 export type Tab = 'Market' | 'My Bookings' | 'Post' | 'Chat' | 'Profile';
 export type TripType = 'One Way' | 'Round Trip';
 export type BookingTab = 'Booking Posted' | 'Booking Received';

@@ -1,80 +1,52 @@
-import {
-  createClient,
-  isAuthApiError,
-  isAuthRetryableFetchError,
-  type SupabaseClient,
-} from '@supabase/supabase-js';
-import { AppState } from 'react-native';
+import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { loadAccount } from '../api/account';
+import { AppProblem, NO_CONNECTION, server, supabase } from '../api/supabase';
+import type { Account } from '../types';
 import { forgetSession, rememberSession, SESSION_KEY, sessionStorage } from './sessionStorage';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+export const BLOCKED = 'This account is blocked. Please contact support: 8433062980';
 
-const supabase: SupabaseClient | null =
-  url && key
-    ? createClient(url, key, {
-        auth: {
-          storage: sessionStorage,
-          storageKey: SESSION_KEY,
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: false,
-        },
-      })
-    : null;
-
-// Tokens are renewed only while the app is open.
-if (supabase) {
-  AppState.addEventListener('change', (state) => {
-    if (state === 'active') void supabase.auth.startAutoRefresh();
-    else void supabase.auth.stopAutoRefresh();
-  });
-}
-
-// An error with a message that can be shown to the person.
-export class AuthProblem extends Error {}
-
-const BLOCKED = 'This account is blocked. Please contact support: 8433062980';
-
-function server(): SupabaseClient {
-  if (!supabase) throw new AuthProblem('Login is not set up yet. The app is not connected to a server.');
-  return supabase;
-}
-
-function explain(error: unknown): AuthProblem {
-  if (error instanceof AuthProblem) return error;
+function explain(error: unknown): AppProblem {
+  if (error instanceof AppProblem) return error;
   if (isAuthRetryableFetchError(error) && !error.status) {
-    return new AuthProblem('Could not reach the server. Please check your internet and try again.');
+    return new AppProblem(NO_CONNECTION);
   }
   if (isAuthApiError(error)) {
     if (error.status === 429) {
-      return new AuthProblem('Too many attempts. Please wait a few minutes and try again.');
+      return new AppProblem('Too many attempts. Please wait a few minutes and try again.');
     }
     switch (error.code) {
       case 'invalid_credentials':
       case 'phone_not_confirmed':
-        return new AuthProblem('The mobile number or password is not correct.');
+        return new AppProblem('The mobile number or password is not correct.');
       case 'otp_expired':
-        return new AuthProblem('This OTP is wrong or has expired.');
+        return new AppProblem('This OTP is wrong or has expired.');
       case 'weak_password':
-        return new AuthProblem('Please choose a stronger password.');
+        return new AppProblem('Please choose a stronger password.');
       case 'user_banned':
-        return new AuthProblem(BLOCKED);
+        return new AppProblem(BLOCKED);
     }
   }
-  return new AuthProblem('Something went wrong. Please try again.');
+  return new AppProblem('Something went wrong. Please try again.');
 }
 
 const fullNumber = (phone: string) => `+91${phone}`;
 
-// The database gives a blocked account no role. It also refuses its requests, so if this check
-// cannot be made, nothing is exposed.
-async function refuseBlocked() {
-  const { data, error } = await server().rpc('my_role');
-  if (!error && data === null) {
-    await logOut();
-    throw new AuthProblem(BLOCKED);
-  }
+// Who is signed in on this phone. Set once a login is complete, or restored.
+let account: Account | null = null;
+export const currentAccount = () => account;
+
+async function refuseBlocked(): Promise<never> {
+  await logOut();
+  throw new AppProblem(BLOCKED);
+}
+
+// Nobody gets into the app before the server has said who they are.
+async function openAccount() {
+  const found = await loadAccount();
+  if (found === 'blocked') return refuseBlocked();
+  if (found === 'signedOut') throw new AppProblem('Please log in again.');
+  account = found;
 }
 
 export async function logIn(phone: string, password: string, remember: boolean) {
@@ -82,9 +54,10 @@ export async function logIn(phone: string, password: string, remember: boolean) 
     await forgetSession();
     const { error } = await server().auth.signInWithPassword({ phone: fullNumber(phone), password });
     if (error) throw error;
-    await refuseBlocked();
+    await openAccount();
     await rememberSession(remember);
   } catch (error) {
+    await logOut();
     throw explain(error);
   }
 }
@@ -115,7 +88,8 @@ export async function checkOtp(phone: string, otp: string): Promise<{ hadAccount
       type: 'sms',
     });
     if (error) throw error;
-    await refuseBlocked();
+    // An OTP works only once, so a check that cannot be made does not stop here. setPassword makes it again.
+    if ((await loadAccount().catch(() => null)) === 'blocked') await refuseBlocked();
     // The profile is made when a number is verified for the first time.
     const profile = await server()
       .from('profiles')
@@ -135,6 +109,7 @@ export async function setPassword(password: string, remember: boolean) {
     const { error } = await server().auth.updateUser({ password });
     if (error && error.code !== 'same_password') throw error;
     if (error) await server().auth.signOut({ scope: 'others' });
+    await openAccount();
     await rememberSession(remember);
   } catch (error) {
     throw explain(error);
@@ -144,31 +119,39 @@ export async function setPassword(password: string, remember: boolean) {
 // Signs out on this phone. Other phones stay signed in. The phone forgets the session first, so
 // this also works without internet; the server is then told to end it as well.
 export async function logOut() {
+  account = null;
   const saved = await sessionStorage.getItem(SESSION_KEY);
   await forgetSession();
   const token = saved ? (JSON.parse(saved) as { access_token?: string }).access_token : undefined;
   if (token) void supabase?.auth.admin.signOut(token, 'local').catch(() => undefined);
 }
 
-// When the app opens: is someone still signed in from last time?
-export async function restoreLogin(): Promise<'signedIn' | 'signedOut' | 'offline'> {
+export type Restored = 'signedIn' | 'signedOut' | 'blocked' | 'offline';
+
+// When the app opens: is someone still signed in from last time, and may they still use the app?
+export async function restoreLogin(): Promise<Restored> {
   if (!supabase) return 'signedOut';
   // Without internet the client keeps trying for about 30 seconds. Nobody should wait that long.
-  const result = await Promise.race([
-    supabase.auth.getSession(),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
+  return Promise.race([
+    restore(),
+    new Promise<Restored>((resolve) => setTimeout(() => resolve('offline'), 8000)),
   ]);
-  if (!result) return 'offline';
-  const { data, error } = result;
-  if (data.session) return 'signedIn';
-  return isAuthRetryableFetchError(error) ? 'offline' : 'signedOut';
 }
 
-// Only decides whether the app shows the admin menu. The database checks every admin action itself.
-export async function hasAdminMenu(): Promise<boolean> {
-  if (!supabase) return false;
-  const { data } = await supabase.rpc('my_role');
-  return data === 'admin';
+async function restore(): Promise<Restored> {
+  const { data, error } = await server().auth.getSession();
+  if (!data.session) return isAuthRetryableFetchError(error) ? 'offline' : 'signedOut';
+  try {
+    const found = await loadAccount();
+    if (found === 'blocked' || found === 'signedOut') {
+      await logOut();
+      return found;
+    }
+    account = found;
+    return 'signedIn';
+  } catch {
+    return 'offline';
+  }
 }
 
 // Runs when the login ends, also when the server ended it. Returns a function that stops listening.
