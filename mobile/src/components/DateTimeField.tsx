@@ -55,10 +55,13 @@ export function DateTimeField({ mode, label, value, onChange, earliest, latest }
         style={[styles.card, s.field]}
         onPress={open}
       >
-        <Icon name={mode === 'date' ? 'calendar-month' : 'clock-time-four'} size={26} />
-        <Text style={s.text} numberOfLines={1} adjustsFontSizeToFit>
-          {shown || label}
-        </Text>
+        <Icon name={mode === 'date' ? 'calendar-month-outline' : 'clock-outline'} size={22} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {shown ? <Text style={s.label}>{label}</Text> : null}
+          <Text style={[s.text, !shown && { color: C.muted }]} numberOfLines={1} adjustsFontSizeToFit>
+            {shown || label}
+          </Text>
+        </View>
       </Pressable>
       {draft && (
         <Modal transparent animationType="slide" onRequestClose={() => setDraft(null)}>
@@ -69,7 +72,7 @@ export function DateTimeField({ mode, label, value, onChange, earliest, latest }
               {...settings}
               value={draft}
               display="spinner"
-              themeVariant="light"
+              themeVariant="dark"
               onChange={(_, moment) => moment && setDraft(moment)}
             />
             <Button
@@ -92,14 +95,16 @@ const s = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: 150,
-    height: 48,
+    height: 62,
+    borderRadius: 22,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingLeft: 14,
     paddingRight: 6,
   },
-  text: { flex: 1, minWidth: 0, fontFamily: F.semi, fontSize: 14.5, color: C.text },
-  outside: { flex: 1, backgroundColor: 'rgba(15, 26, 75, 0.35)' },
-  sheet: { backgroundColor: C.card, padding: 20, paddingBottom: 34 },
+  label: { fontFamily: F.regular, fontSize: 12, color: C.muted },
+  text: { fontFamily: F.semi, fontSize: 15, color: C.text },
+  outside: { flex: 1, backgroundColor: C.shade },
+  sheet: { backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 34 },
 });

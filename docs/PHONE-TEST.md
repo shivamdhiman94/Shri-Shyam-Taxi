@@ -42,8 +42,11 @@ Plan about two to three hours. T13 to T17 are Steps 3 to 7.
 | Driver | 6400000021 | Menus |
 | Admin | 6400000091 | Menus |
 
-The password is the same for all: `PASSWORD` in `supabase/test-project/.env`. **Never put it, the codes or that file in a
-screenshot or message.**
+There is no password. Each number has its own OTP in `supabase/test-project/.env`, and no SMS is sent. **Never put the OTPs
+or that file in a screenshot or message.**
+
+The names on the bar at the bottom are Home, Bookings, "+" (Book), Chat and Profile. "Market" below means Home, and "My
+Bookings" means Bookings.
 
 To start again from the beginning: `npm run test:roles` in the helper's folder. It deletes every booking of the test
 project and makes the test people again. Log out on the phone first.
@@ -81,8 +84,8 @@ Any future date is fine where no date is given. Unless named otherwise, the pers
 ## T01 Login and menus by role
 
 **T01-A Login**
-- **Steps:** Enter 6400000001 with a wrong password, tap Login. Then use the right password.
-- **Expected:** First "Login failed" with a reason. Then Market opens with "Hello, Test Customer".
+- **Steps:** Enter 6400000001 and tap "Send OTP". Enter a wrong OTP. Then enter the right one.
+- **Expected:** First "Login failed" with a reason. Then Home opens with the name "Test Customer" at the top.
 - **Screenshot:** the error, and Market.
 - **If it fails, report:** the exact text of the message.
 
@@ -463,7 +466,7 @@ Continue with the booking of T13-B. A second phone for the customer makes this e
 | What | Why | What it needs |
 |---|---|---|
 | A real SMS with the code | The test project sends none and accepts one fixed code for each test number | MSG91 account, DLT registration and the SMS function. Paused since Phase 2 |
-| Sign-up and "Forgot Password" with a real number | Same reason. The screens themselves can be tried with 6400000004 and its code from `.env` | Same |
+| First login with a real number | Same reason. It can be tried with 6400000004 and its OTP from `.env` | Same |
 | Push notifications | Expo Go on Android has not supported remote ones since SDK 53 | A [Firebase project](STEPS-3-7.md#2-push-notifications-on-android) and an own app build |
 | Location while the app is closed | Expo Go does not support it | An own app build |
 | Starting the app without internet | Expo Go loads the app from the computer | An own app build |

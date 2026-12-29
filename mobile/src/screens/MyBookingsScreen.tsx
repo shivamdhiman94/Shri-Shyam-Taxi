@@ -1,29 +1,16 @@
 import type { ReactNode } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import { AssignedDriver } from '../components/AssignedDriver';
+import { BookingRow } from '../components/BookingRow';
 import { FilterSheet, StatusChips } from '../components/BookingFilters';
 import { Button } from '../components/Button';
 import { Header } from '../components/Header';
-import { Icon } from '../components/Icon';
-import { Route } from '../components/Route';
 import { SearchBar } from '../components/SearchBar';
 import { Segment } from '../components/Segment';
-import {
-  dayText,
-  isActive,
-  isFiltered,
-  momentText,
-  noFilter,
-  rupees,
-  shortPlace,
-  statusColor,
-  statusLabel,
-  timeText,
-  toIndianTime,
-} from '../data/bookingRules';
+import { SmallButton } from '../components/SmallButton';
+import { isFiltered, momentText, noFilter } from '../data/bookingRules';
 import type { BookingList } from '../data/useBookings';
 import { vehicleName } from '../data/vehicles';
-import { C, F } from '../theme/colors';
+import { C } from '../theme/colors';
 import { styles } from '../theme/styles';
 import type { Booking, BookingFilter, BookingTab } from '../types';
 
@@ -63,7 +50,7 @@ export function MyBookingsScreen(p: Props) {
 
   return (
     <>
-      <Header title="My Bookings" />
+      <Header title="Bookings" />
       <Segment options={tabs} value={bookingTab} onChange={setBookingTab} />
       <SearchBar
         value={filter.search}
@@ -76,55 +63,22 @@ export function MyBookingsScreen(p: Props) {
       {filtering && <FilterSheet filter={filter} setFilter={setFilter} onClose={() => setFiltering(false)} />}
       {notice && <View style={{ marginTop: 16 }}>{notice}</View>}
       {bookings?.map((b) => (
-          <View key={b.id} style={[styles.card, s.booking]}>
-            <Pressable accessibilityRole="button" onPress={() => onOpen(b)}>
-              <View style={s.top}>
-                <Text style={s.id}>ID:{b.number}</Text>
-                <Text style={[s.id, { flex: 1, color: statusColor(b) }]}>{statusLabel[b.status]}</Text>
-                <View style={[styles.pill, { backgroundColor: C.blueSoft }]}>
-                  <Text style={[styles.pillText, { color: C.blue }]}>{b.trip}</Text>
-                </View>
-              </View>
-              <Route from={shortPlace(b.from)} to={shortPlace(b.to)} />
-              <View style={s.dates}>
-                <When moment={b.pickupAt} />
-                {b.returnAt && <When label="Return: " moment={b.returnAt} />}
-              </View>
-              <View style={s.meta}>
-                <Text style={[s.when, { flex: 1, marginTop: 0 }]}>{vehicleName(b.vehicle)}</Text>
-                {b.fare !== null && <Text style={s.fare}>{rupees(b.fare)}</Text>}
-                {b.status === 'pending' && <Text style={styles.muted}>Fare after confirmation</Text>}
-              </View>
-              {isActive(b) && (
-                <View style={{ marginBottom: 13 }}>
-                  <AssignedDriver driver={b.driver} />
-                </View>
-              )}
+        <BookingRow key={b.id} booking={b} onOpen={onOpen}>
+          <View style={s.actions}>
+            <SmallButton title="Chat" icon="ion:chatbubble-outline" color={C.raised} onPress={() => onChat(b)} />
+            <SmallButton title="Share" icon="ion:share-social-outline" color={C.raised} onPress={() => void share(b)} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View Details"
+              hitSlop={12}
+              style={s.details}
+              onPress={() => onOpen(b)}
+            >
+              <Text style={styles.link}>Details</Text>
             </Pressable>
-            <View style={s.actions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Share"
-                hitSlop={12}
-                style={s.share}
-                onPress={() => void share(b)}
-              >
-                <Icon name="ion:arrow-forward" size={18} color="#C9C2BE" />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                style={[styles.pill, s.action, { backgroundColor: C.orange }]}
-                onPress={() => onChat(b)}
-              >
-                <Icon name="ion:chatbubble-ellipses" size={18} color={C.white} />
-                <Text style={styles.pillText}>Chat</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" hitSlop={12} style={s.details} onPress={() => onOpen(b)}>
-                <Text style={styles.link}>View Details</Text>
-              </Pressable>
-            </View>
           </View>
-        ))}
+        </BookingRow>
+      ))}
       {bookings?.length === 0 && (
         <>
           <Text style={[styles.muted, s.empty]}>
@@ -141,27 +95,9 @@ export function MyBookingsScreen(p: Props) {
   );
 }
 
-function When({ label, moment }: { label?: string; moment: Date }) {
-  const { date, time } = toIndianTime(moment);
-  return (
-    <Text style={s.when}>
-      {label}
-      {dayText(date)} @ <Text style={{ color: C.red }}>{timeText(time)}</Text>
-    </Text>
-  );
-}
-
 const s = StyleSheet.create({
-  booking: { padding: 16, paddingLeft: 18, marginTop: 16 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-  id: { fontFamily: F.semi, fontSize: 14.5, color: C.text },
-  when: { fontFamily: F.medium, fontSize: 14.5, color: C.text, marginTop: 4 },
-  dates: { marginTop: 5, marginBottom: 8 },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 13 },
-  fare: { fontFamily: F.bold, fontSize: 15.5, color: C.greenDeep },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  share: { width: 24 },
-  action: { gap: 9, height: 32 },
+  // Below the text of the booking, beside its date.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 14, marginLeft: 68 },
   details: { marginLeft: 'auto' },
   empty: { textAlign: 'center', marginTop: 32 },
 });

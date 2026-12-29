@@ -36,8 +36,8 @@ export function DriverCard({ available, onChanged, onOpen }: DriverProps) {
           value={available}
           disabled={busy}
           onValueChange={change}
-          trackColor={{ true: C.orange, false: '#C9C6CF' }}
-          thumbColor={C.white}
+          trackColor={{ true: C.gold, false: C.raised }}
+          thumbColor={C.text}
         />
       </View>
       {trip.data && (
@@ -73,7 +73,7 @@ export function InviteCards({ onAccepted }: { onAccepted: () => void }) {
 }
 
 const s = StyleSheet.create({
-  card: { padding: 16, marginBottom: 20 },
+  card: { padding: 18, marginBottom: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { fontFamily: F.bold, fontSize: 16, color: C.text },
 });

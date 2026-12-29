@@ -1,10 +1,11 @@
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { Button } from '../components/Button';
+import { ChooseVehicle } from '../components/ChooseVehicle';
 import { DateTimeField } from '../components/DateTimeField';
-import { Field } from '../components/Field';
 import { FormField } from '../components/FormField';
 import { Header } from '../components/Header';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
+import { RoadDot, RoadLine } from '../components/RoadLine';
 import { Segment } from '../components/Segment';
 import { toMobileNumber } from '../auth/rules';
 import { fromIndianTime, oneYearFrom, problemWith } from '../data/bookingRules';
@@ -48,13 +49,7 @@ export function CreateBookingScreen({ account, form, setForm, busy, onPost, onAd
     }
   };
 
-  const header = (
-    <Header
-      title="Create Booking"
-      onBack={onBack}
-      onSupport={onSupport}
-    />
-  );
+  const header = <Header title="New trip" onBack={onBack} onSupport={onSupport} />;
   // The database checks this too.
   if (account.role !== 'customer') {
     return (
@@ -62,7 +57,7 @@ export function CreateBookingScreen({ account, form, setForm, busy, onPost, onAd
         {header}
         <View style={[styles.card, s.notAllowed]}>
           <Icon name="information" size={34} />
-          <Text style={[s.vehicleName, { lineHeight: 22 }]}>Only customers can create a booking.</Text>
+          <Text style={s.notAllowedText}>Only customers can create a booking.</Text>
         </View>
       </>
     );
@@ -72,39 +67,27 @@ export function CreateBookingScreen({ account, form, setForm, busy, onPost, onAd
     <>
       {header}
       <Segment options={trips} value={form.trip} onChange={changeTrip} />
-      <Text style={[styles.sectionTitle, { marginBottom: 12 }]}>Select Vehicle Type</Text>
-      <View style={[styles.card, s.group]}>
-        {vehicles.map(({ id, name }, i) => (
-          <Pressable
-            key={id}
-            accessibilityRole="radio"
-            accessibilityLabel={name}
-            accessibilityState={{ checked: form.vehicle === id }}
-            onPress={() => set({ vehicle: id })}
-            style={[s.vehicle, i > 0 && s.line]}
-          >
-            <Icon name={id === 'bus' || id === 'force_traveller' ? 'car-estate' : 'car-side'} size={33} />
-            <Text style={s.vehicleName}>{name}</Text>
-            <View style={[styles.round, s.radio, form.vehicle === id && { borderColor: C.orange }]}>
-              {form.vehicle === id && <View style={[styles.round, s.radioDot]} />}
-            </View>
-          </Pressable>
-        ))}
-      </View>
-      <View style={[styles.card, { marginTop: 16 }]}>
-        <Field
-          label="Pickup Location"
-          value={form.pickup}
-          onChangeText={(pickup) => set({ pickup })}
-          placeholder="Enter pickup location"
-        />
-        <View style={[s.line, { marginHorizontal: 14 }]} />
-        <Field
-          label="Drop Location"
-          value={form.drop}
-          onChangeText={(drop) => set({ drop })}
-          placeholder="Enter drop location"
-        />
+      <View style={s.route}>
+        <View style={s.road}>
+          <RoadDot color={C.text} full={false} />
+          <RoadLine />
+          <RoadDot />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Place
+            label="Pickup Location"
+            value={form.pickup}
+            onChangeText={(pickup) => set({ pickup })}
+            placeholder="Where from?"
+          />
+          <View style={s.line} />
+          <Place
+            label="Drop Location"
+            value={form.drop}
+            onChangeText={(drop) => set({ drop })}
+            placeholder="Where to?"
+          />
+        </View>
       </View>
       {round && <Text style={s.whenLabel}>Pickup</Text>}
       <View style={[s.when, round && { marginTop: 8 }]}>
@@ -138,6 +121,7 @@ export function CreateBookingScreen({ account, form, setForm, busy, onPost, onAd
           </View>
         </>
       )}
+      <VehicleCard value={form.vehicle} onChange={(vehicle) => set({ vehicle })} />
       <FormField label="Customer Name" value={account.name ?? ''} placeholder="Not added yet" locked />
       <FormField label="Mobile Number" value={toMobileNumber(account.phone ?? '')} locked />
       <FormField
@@ -147,19 +131,91 @@ export function CreateBookingScreen({ account, form, setForm, busy, onPost, onAd
         placeholder="Anything we should know"
         maxLength={500}
       />
+      <Text style={[styles.muted, { textAlign: 'center', marginTop: 20 }]}>We confirm your fare after you book</Text>
       <Button title={busy ? 'Posting...' : 'Post Booking'} arrow={!busy} onPress={post} />
     </>
   );
 }
 
+function Place({ label, ...props }: TextInputProps & { label: string }) {
+  return (
+    <View style={s.place}>
+      <Text style={styles.muted}>{label}</Text>
+      <TextInput accessibilityLabel={label} placeholderTextColor={C.muted} style={s.placeInput} {...props} />
+    </View>
+  );
+}
+
+// The vehicle types one by one, with arrows, and all of them by name below.
+function VehicleCard({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const chosen = vehicles.findIndex(({ id }) => id === value);
+  const move = (by: number) => onChange(vehicles[(chosen + by + vehicles.length) % vehicles.length].id);
+  const isCar = chosen < 0 || value === 'sedan';
+  return (
+    <>
+      <View style={[styles.card, s.vehicle]}>
+        <Text style={s.vehicleName}>{chosen < 0 ? 'Choose your vehicle' : vehicles[chosen].name}</Text>
+        <Text style={styles.muted}>
+          {chosen < 0 ? `${vehicles.length} vehicle types` : `${chosen + 1} of ${vehicles.length} vehicle types`}
+        </Text>
+        <View style={s.picture}>
+          {isCar ? (
+            <Image source={require('../../assets/app/car.png')} style={s.car} resizeMode="contain" />
+          ) : (
+            <Icon name={drawings[value] ?? 'car-side'} size={128} color={C.text} />
+          )}
+        </View>
+        <View style={s.arrows}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Previous vehicle"
+            style={[styles.round, s.arrow]}
+            onPress={() => move(chosen < 0 ? 0 : -1)}
+          >
+            <Icon name="ion:chevron-back" size={21} color={C.text} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Next vehicle"
+            style={[styles.round, s.arrow]}
+            onPress={() => move(1)}
+          >
+            <Icon name="ion:chevron-forward" size={21} color={C.text} />
+          </Pressable>
+        </View>
+      </View>
+      <View style={{ marginTop: 14 }}>
+        <ChooseVehicle value={value} onChange={onChange} />
+      </View>
+    </>
+  );
+}
+
+// There is a photo of the sedan only.
+const drawings: Record<string, IconName> = {
+  hatchback: 'car-hatchback',
+  ertiga: 'car-estate',
+  suv: 'car-estate',
+  innova: 'car-estate',
+  innova_crysta: 'car-estate',
+  force_traveller: 'van-passenger',
+  bus: 'bus-side',
+};
+
 const s = StyleSheet.create({
-  group: { paddingHorizontal: 14 },
-  line: { borderTopWidth: 1, borderTopColor: C.border },
-  vehicle: { height: 43, flexDirection: 'row', alignItems: 'center', gap: 18 },
-  vehicleName: { flex: 1, fontFamily: F.medium, fontSize: 15.5, color: C.text },
-  radio: { width: 21, height: 21, borderWidth: 2, borderColor: '#BDBCC4' },
-  radioDot: { width: 11, height: 11, backgroundColor: C.orange },
-  when: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 14 },
-  whenLabel: { fontFamily: F.semi, fontSize: 14.5, color: C.text, marginTop: 14, marginLeft: 4 },
-  notAllowed: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, marginTop: 10 },
+  route: { flexDirection: 'row', gap: 16, marginTop: 6 },
+  road: { alignItems: 'center', paddingTop: 16, paddingBottom: 48 },
+  line: { height: 1, backgroundColor: C.line },
+  place: { paddingVertical: 10 },
+  placeInput: { minHeight: 40, padding: 0, fontFamily: F.semi, fontSize: 20, letterSpacing: -0.4, color: C.text },
+  when: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
+  whenLabel: { fontFamily: F.semi, fontSize: 14, color: C.text, marginTop: 14, marginLeft: 4 },
+  vehicle: { marginTop: 18, padding: 20, borderRadius: 30, overflow: 'hidden' },
+  vehicleName: { fontFamily: F.semi, fontSize: 21, letterSpacing: -0.5, color: C.text },
+  picture: { height: 136, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  car: { width: '86%', maxWidth: 360, height: 128 },
+  arrows: { position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', justifyContent: 'space-between' },
+  arrow: { width: 44, height: 44, backgroundColor: C.raised },
+  notAllowed: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, marginTop: 10 },
+  notAllowedText: { flex: 1, fontFamily: F.medium, fontSize: 15, lineHeight: 22, color: C.text },
 });

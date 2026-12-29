@@ -189,7 +189,7 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
   return (
     <View style={s.row}>
       <Text style={[styles.muted, { flex: 1 }]}>{label}</Text>
-      <Text style={[s.name, strong && { color: C.greenDeep, fontFamily: F.bold }]}>{value}</Text>
+      <Text style={[s.name, strong && { color: C.teal, fontFamily: F.bold }]}>{value}</Text>
     </View>
   );
 }
@@ -199,11 +199,11 @@ const s = StyleSheet.create({
   title: { fontFamily: F.bold, fontSize: 16, color: C.text },
   name: { fontFamily: F.semi, fontSize: 14.5, color: C.text },
   person: { paddingVertical: 8, gap: 2 },
-  line: { borderTopWidth: 1, borderTopColor: C.border },
+  line: { borderTopWidth: 1, borderTopColor: C.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   barName: { width: 104, fontFamily: F.regular, fontSize: 13, color: C.muted },
-  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: '#F4EEEA', overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 5, backgroundColor: C.orange },
+  track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: C.raised, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 5, backgroundColor: C.gold },
   barValue: { minWidth: 26, textAlign: 'right', fontFamily: F.semi, fontSize: 13, color: C.text },
 });

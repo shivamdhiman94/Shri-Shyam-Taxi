@@ -78,7 +78,7 @@ export function ChatList({ chats, onOpen }: { chats: Chat[]; onOpen: (chatId: st
             ) : chat.kind === 'customer_driver' && !chat.received ? (
               <Image source={require('../../assets/app/car-right.png')} style={s.fill} resizeMode="contain" />
             ) : (
-              <Icon name="account" size={36} color={C.navy} />
+              <Icon name="account" size={36} color={C.text} />
             )}
           </View>
           <View style={{ flex: 1 }}>
@@ -106,9 +106,9 @@ export function ChatList({ chats, onOpen }: { chats: Chat[]; onOpen: (chatId: st
 }
 
 const s = StyleSheet.create({
-  list: { marginHorizontal: -8, paddingHorizontal: 12 },
-  chat: { flexDirection: 'row', alignItems: 'center', height: 92, gap: 16 },
-  line: { borderTopWidth: 1, borderTopColor: C.border },
+  list: { backgroundColor: 'transparent' },
+  chat: { flexDirection: 'row', alignItems: 'center', minHeight: 92, paddingVertical: 14, gap: 14 },
+  line: { borderTopWidth: 1, borderTopColor: C.line },
   photo: {
     width: 58,
     height: 58,
@@ -116,14 +116,14 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#DCDADF',
+    backgroundColor: C.raised,
   },
   fill: { width: '100%', height: '100%' },
-  name: { fontFamily: F.semi, fontSize: 16.5, color: C.text },
-  last: { fontFamily: F.regular, fontSize: 15, color: '#33395F', marginTop: 5 },
+  name: { fontFamily: F.semi, fontSize: 16, color: C.text },
+  last: { fontFamily: F.regular, fontSize: 14, color: C.muted, marginTop: 4 },
   booking: { fontFamily: F.regular, fontSize: 12.5, color: C.muted, marginTop: 3 },
-  right: { alignSelf: 'stretch', alignItems: 'flex-end', paddingTop: 22, gap: 8 },
-  time: { fontFamily: F.regular, fontSize: 12.5, color: C.text },
-  unread: { minWidth: 23, height: 23, paddingHorizontal: 4, backgroundColor: '#FB5607' },
-  unreadText: { fontFamily: F.semi, fontSize: 12, color: C.white },
+  right: { alignSelf: 'stretch', alignItems: 'flex-end', paddingTop: 10, gap: 8 },
+  time: { fontFamily: F.regular, fontSize: 12.5, color: C.muted },
+  unread: { minWidth: 23, height: 23, paddingHorizontal: 4, backgroundColor: C.gold },
+  unreadText: { fontFamily: F.semi, fontSize: 12, color: C.ink },
 });

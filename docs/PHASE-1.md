@@ -4,6 +4,8 @@
 
 Closely follow the supplied taxi-marketplace reference: warm white/light-grey surfaces, orange highlights, compact booking cards, simple line icons, small section headings, and a fixed five-item bottom navigation on mobile. Preserve the familiar information architecture while using Shri Shyam Taxi branding and original assets.
 
+**Replaced on 29 December 2026** by the dark "Night Drive" design. Its colours and font are in `mobile/src/theme/`.
+
 ## Mobile screens
 
 1. Login / phone number entry

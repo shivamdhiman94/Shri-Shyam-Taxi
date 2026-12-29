@@ -102,7 +102,7 @@ export function ReceivedTrip({ booking, role, onChanged, onChat }: Props) {
         {contacts.due !== null && <Line label="Left to collect" value={rupees(contacts.due)} />}
         <View style={s.buttons}>
           {contacts.customerPhone && (
-            <SmallButton title="Call" icon="phone" color={C.green} onPress={() => void call(contacts.customerPhone!)} />
+            <SmallButton title="Call" icon="phone" color={C.teal} onPress={() => void call(contacts.customerPhone!)} />
           )}
           <SmallButton title="Chat" icon="ion:chatbubble-ellipses" onPress={onChat} />
         </View>
@@ -149,7 +149,7 @@ export function ReceivedTrip({ booking, role, onChanged, onChat }: Props) {
               <SmallButton
                 title="Change Driver"
                 icon="account-switch"
-                color={C.navy}
+                color={C.raised}
                 onPress={() => setChoosing(true)}
               />
             </View>
@@ -159,7 +159,7 @@ export function ReceivedTrip({ booking, role, onChanged, onChat }: Props) {
       {role === 'driver' && progress.arrivingAt && (
         <View style={[styles.card, s.card]}>
           <View style={s.top}>
-            <Icon name="map-marker" size={28} color={shares ? C.green : C.muted} />
+            <Icon name="map-marker" size={28} color={shares ? C.teal : C.muted} />
             <Text style={s.title}>{shares ? 'Your location is shared' : 'Your location is not shared'}</Text>
           </View>
           <Text style={[styles.muted, { marginTop: 8 }]}>

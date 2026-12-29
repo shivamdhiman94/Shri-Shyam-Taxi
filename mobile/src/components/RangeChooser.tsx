@@ -1,5 +1,6 @@
 import { ScrollView, View } from 'react-native';
 import { daysAgo } from '../data/bookingRules';
+import { EDGE } from '../theme/styles';
 import { Chip } from './BookingFilters';
 import { DateTimeField } from './DateTimeField';
 
@@ -25,8 +26,8 @@ export function RangeChooser({ range, onChange }: { range: Range; onChange: (ran
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -18, marginTop: 8 }}
-        contentContainerStyle={{ paddingHorizontal: 18, gap: 8 }}
+        style={{ marginHorizontal: -EDGE, marginTop: 8 }}
+        contentContainerStyle={{ paddingHorizontal: EDGE, gap: 8 }}
       >
         {quick.map(({ name }) => (
           <Chip key={name} label={name} on={range.name === name} onPress={() => onChange(rangeOf(name))} />

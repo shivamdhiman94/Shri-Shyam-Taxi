@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { allStatuses, noFilter, statusGroups, statusLabel } from '../data/bookingRules';
 import { C, F } from '../theme/colors';
-import { styles } from '../theme/styles';
+import { EDGE, styles } from '../theme/styles';
 import type { BookingFilter, BookingStatus, TripType } from '../types';
 import { Button } from './Button';
 import { DateTimeField } from './DateTimeField';
@@ -21,7 +21,7 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
       onPress={onPress}
       style={[styles.pill, s.chip, on && s.on]}
     >
-      <Text style={[styles.pillText, !on && { color: C.text }]}>{label}</Text>
+      <Text style={[styles.pillText, { color: on ? C.gold : C.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -33,17 +33,24 @@ export function StatusChips({ filter, setFilter }: Props) {
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      style={{ marginHorizontal: -18, marginTop: 14 }}
-      contentContainerStyle={{ paddingHorizontal: 18, gap: 8 }}
+      style={{ marginHorizontal: -EDGE, marginTop: 8, marginBottom: 14 }}
+      contentContainerStyle={{ paddingHorizontal: EDGE, gap: 24 }}
     >
-      {statusGroups.map(({ label, statuses }) => (
-        <Chip
-          key={label}
-          label={label}
-          on={sameStatuses(filter.statuses, statuses)}
-          onPress={() => setFilter({ ...filter, statuses })}
-        />
-      ))}
+      {statusGroups.map(({ label, statuses }) => {
+        const on = sameStatuses(filter.statuses, statuses);
+        return (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: on }}
+            style={[s.group, on && { borderBottomColor: C.gold }]}
+            onPress={() => setFilter({ ...filter, statuses })}
+          >
+            <Text style={[s.groupText, on && { color: C.gold }]}>{label}</Text>
+          </Pressable>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -119,10 +126,12 @@ export function FilterSheet({ filter, setFilter, onClose }: Props & { onClose: (
 }
 
 const s = StyleSheet.create({
-  chip: { backgroundColor: C.card, borderWidth: 1, borderColor: C.border },
-  on: { backgroundColor: C.orange, borderColor: C.orange },
-  outside: { flex: 1, minHeight: 60, backgroundColor: 'rgba(15, 26, 75, 0.35)' },
-  sheet: { flexShrink: 1, backgroundColor: C.bg, padding: 20, paddingBottom: 34 },
+  group: { height: 44, justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  groupText: { fontFamily: F.semi, fontSize: 15, color: C.muted },
+  chip: { height: 40, borderWidth: 1, borderColor: C.line },
+  on: { borderColor: C.gold },
+  outside: { flex: 1, minHeight: 60, backgroundColor: C.shade },
+  sheet: { flexShrink: 1, backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 34 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { fontFamily: F.semi, fontSize: 14.5, color: C.text, marginTop: 16, marginBottom: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

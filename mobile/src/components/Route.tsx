@@ -1,22 +1,33 @@
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
-import { Icon } from './Icon';
-import { C } from '../theme/colors';
+import { RoadDot, RoadLine } from './RoadLine';
 
-// "Saharanpur ····> Delhi"
-export function Route({ from, to }: { from: string; to: string }) {
+type Stop = { label: string; place: string };
+
+// From one place to the other, one below the other with the road between them.
+export function Route({ from, to }: { from: Stop; to: Stop }) {
   return (
-    <View style={styles.routeRow} accessible accessibilityLabel={`${from} to ${to}`}>
-      <Text style={styles.route}>{from}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {[0, 1, 2, 3].map((dot) => (
-          <View key={dot} style={{ width: 2.5, height: 2, marginRight: 1.5, backgroundColor: C.orange }} />
-        ))}
-        <View style={{ marginLeft: -4 }}>
-          <Icon name="ion:arrow-forward" size={15} />
-        </View>
+    <View style={s.route}>
+      <View style={s.road}>
+        <RoadDot color={C.text} full={false} />
+        <RoadLine />
+        <RoadDot />
       </View>
-      <Text style={styles.route}>{to}</Text>
+      <View style={{ flex: 1, gap: 18 }}>
+        {[from, to].map(({ label, place }) => (
+          <View key={label} accessible accessibilityLabel={`${label}: ${place}`}>
+            <Text style={styles.muted}>{label}</Text>
+            <Text style={s.place}>{place}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  route: { flexDirection: 'row', gap: 16 },
+  road: { alignItems: 'center', paddingTop: 5, paddingBottom: 30 },
+  place: { fontFamily: F.semi, fontSize: 19, lineHeight: 26, letterSpacing: -0.4, color: C.text },
+});

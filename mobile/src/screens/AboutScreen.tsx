@@ -3,7 +3,7 @@ import { Header } from '../components/Header';
 import { Icon, type IconName } from '../components/Icon';
 import { useBack } from '../components/useBack';
 import { C, F } from '../theme/colors';
-import { styles } from '../theme/styles';
+import { EDGE, styles } from '../theme/styles';
 
 const points: { icon: IconName; label: string }[] = [
   { icon: 'headset', label: '24/7 Support' },
@@ -17,7 +17,7 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
     <>
       <Header title="About Us" onBack={onBack} />
       <View style={s.photo}>
-        <Image source={require('../../assets/app/about.png')} style={s.photoFill} resizeMode="cover" />
+        <Image source={require('../../assets/app/car.png')} style={s.photoFill} resizeMode="contain" />
       </View>
       <Text style={s.name}>Shri Shyam Taxi</Text>
       <Text style={s.tagline}>Travel Safe • Travel Smart</Text>
@@ -28,7 +28,7 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
       {points.map((point) => (
         <View key={point.label} style={s.point}>
           <View style={[styles.round, s.pointIcon]}>
-            <Icon name={point.icon} size={23} color={C.white} />
+            <Icon name={point.icon} size={23} color={C.ink} />
           </View>
           <Text style={s.pointText}>{point.label}</Text>
         </View>
@@ -39,7 +39,7 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
 }
 
 const s = StyleSheet.create({
-  photo: { marginHorizontal: -18, aspectRatio: 1.8 },
+  photo: { marginHorizontal: -EDGE, aspectRatio: 1.8, paddingHorizontal: 28, backgroundColor: C.surface },
   photoFill: { width: '100%', height: '100%' },
   name: { fontFamily: F.bold, fontSize: 25, color: C.text, textAlign: 'center', letterSpacing: -0.6, marginTop: 14 },
   tagline: { fontFamily: F.medium, fontSize: 15.5, color: C.text, textAlign: 'center', marginTop: 8 },
@@ -47,13 +47,13 @@ const s = StyleSheet.create({
     fontFamily: F.medium,
     fontSize: 15.5,
     lineHeight: 25,
-    color: '#262C56',
+    color: C.muted,
     marginTop: 18,
     marginBottom: 8,
     paddingHorizontal: 6,
   },
   point: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 14, paddingHorizontal: 8 },
-  pointIcon: { width: 38, height: 38, backgroundColor: C.orange },
+  pointIcon: { width: 38, height: 38, backgroundColor: C.gold },
   pointText: { fontFamily: F.semi, fontSize: 16.5, color: C.text },
   version: { fontFamily: F.regular, fontSize: 14, color: C.text, textAlign: 'center', marginTop: 32 },
 });

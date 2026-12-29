@@ -56,7 +56,7 @@ export function OwnTrip({ booking }: { booking: BookingDetails }) {
             <SmallButton
               title="Call Driver"
               icon="phone"
-              color={C.green}
+              color={C.teal}
               onPress={() => void call(contacts.driverPhone!)}
             />
           </View>
@@ -70,5 +70,5 @@ export function OwnTrip({ booking }: { booking: BookingDetails }) {
 const s = StyleSheet.create({
   card: { padding: 16, marginTop: 14 },
   title: { fontFamily: F.bold, fontSize: 15, color: C.text, marginTop: 16 },
-  photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#DCDADF' },
+  photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.raised },
 });

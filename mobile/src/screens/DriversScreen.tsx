@@ -106,12 +106,12 @@ export function DriversScreen({ supplierId, onOpenChat, onBack }: Props) {
                 />
               ) : (
                 <View style={[s.photo, styles.round]}>
-                  <Icon name="account" size={32} color={C.navy} />
+                  <Icon name="account" size={32} color={C.text} />
                 </View>
               )}
               <View style={{ flex: 1 }}>
                 <Text style={s.name}>{driver.name}</Text>
-                <Text style={[styles.muted, { color: driver.active ? C.greenDeep : C.red }]}>
+                <Text style={[styles.muted, { color: driver.active ? C.teal : C.coral }]}>
                   {!driver.active ? 'Not active' : driver.available ? 'Active' : 'Active, off duty'}
                 </Text>
               </View>
@@ -131,9 +131,9 @@ export function DriversScreen({ supplierId, onOpenChat, onBack }: Props) {
             <View style={s.buttons}>
               <SmallButton title="Edit" icon="pencil" onPress={() => setEditing(driver)} />
               {supplierId && (
-                <SmallButton title="Photo" icon="camera" color={C.navy} onPress={() => addPhoto(driver)} />
+                <SmallButton title="Photo" icon="camera" color={C.raised} onPress={() => addPhoto(driver)} />
               )}
-              <SmallButton title="Call" icon="phone" color={C.green} onPress={() => void call(driver.phone)} />
+              <SmallButton title="Call" icon="phone" color={C.teal} onPress={() => void call(driver.phone)} />
               {supplierId && driver.hasLogin && driver.active && onOpenChat && (
                 <SmallButton
                   title="Chat"
@@ -145,7 +145,7 @@ export function DriversScreen({ supplierId, onOpenChat, onBack }: Props) {
               )}
               <SmallButton
                 title={driver.active ? 'Deactivate' : 'Activate'}
-                color={driver.active ? C.red : C.green}
+                color={driver.active ? C.coral : C.teal}
                 onPress={() => !busy && setActive(driver)}
               />
             </View>
@@ -240,7 +240,7 @@ function EditDriver({ driver, supplierId, onDone, onBack }: EditProps) {
 const s = StyleSheet.create({
   card: { padding: 16, marginTop: 14 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  photo: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#DCDADF' },
+  photo: { width: 54, height: 54, borderRadius: 27, backgroundColor: C.raised },
   name: { fontFamily: F.bold, fontSize: 16.5, color: C.text, marginBottom: 2 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
   label: { fontFamily: F.semi, fontSize: 14.5, color: C.text, marginTop: 16, marginBottom: 8, marginLeft: 4 },

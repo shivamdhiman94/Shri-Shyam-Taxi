@@ -7,7 +7,7 @@ import { startApp } from './phone.mjs';
 import { envFile, inTemporaryFolder, openProject, PHONES, readEnv } from './project.mjs';
 
 const { check, crashed, finish } = checklist();
-const { sql, people, password } = await openProject();
+const { sql, people } = await openProject();
 const env = await readEnv(envFile);
 process.env.EXPO_PUBLIC_SUPABASE_URL = env.SUPABASE_URL;
 process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = env.SUPABASE_PUBLISHABLE_KEY;
@@ -76,7 +76,7 @@ async function work(folder) {
   const phones = {};
   for (const name of names) {
     phones[name] = await startApp(folder, { another: true });
-    await phones[name].logIn(PHONES[name].slice(2), password, true);
+    await phones[name].logIn(PHONES[name].slice(2), people[name].otp, true);
   }
   const { ADMIN: admin, CUSTOMER: customer, OTHER_CUSTOMER: other, SUPPLIER: supplier, DRIVER: driver } = phones;
 
@@ -324,7 +324,7 @@ async function work(folder) {
   await admin.setPersonStatus(ids.OTHER_CUSTOMER, 'blocked');
   check('people: a blocked person is out at once', (await other.restoreLogin()) === 'blocked');
   await admin.setPersonStatus(ids.OTHER_CUSTOMER, 'active');
-  await other.logIn(PHONES.OTHER_CUSTOMER.slice(2), password, true);
+  await other.logIn(PHONES.OTHER_CUSTOMER.slice(2), people.OTHER_CUSTOMER.otp, true);
   const found = (await admin.loadPeople('test cust')).people;
   check('people: found by a part of the name', found.length === 1 && found[0].id === ids.CUSTOMER, found);
   check('people: signs in the search are only text', (await admin.loadPeople('%,(")\\')).people.length === 0);

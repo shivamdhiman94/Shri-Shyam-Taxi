@@ -1,29 +1,27 @@
-// Measured from the approved design.
+// "Night Drive": light text on dark green, and gold for whatever comes next.
 export const C = {
-  orange: '#FE9401',
-  orangeDark: '#F58A00',
-  navy: '#0F1A4B',
-  navyDeep: '#011C4B',
-  plus: '#0B1638',
-  bg: '#FBF5F1',
-  bgTop: '#FDF1E6',
-  white: '#FFFFFF',
-  card: '#FFFEFD',
-  text: '#0F1A4B',
-  muted: '#5F6484',
-  border: '#EFEAE8',
-  green: '#079A1C',
-  greenDeep: '#068712',
-  red: '#F5301F',
-  blue: '#1238E0',
-  blueSoft: '#D4E6FD',
-  adminBar: '#171B36',
-  adminBg: '#F2F1FB',
+  bg: '#0B1413',
+  surface: '#15211F',
+  raised: '#20302D',
+  line: '#2C3F3B',
+  text: '#F1F5F2',
+  muted: '#A3B5B0',
+  // A step not reached yet, an empty choice.
+  off: '#5C746E',
+  // Text and icons on gold, teal, blue or coral.
+  ink: '#0B1413',
+  gold: '#F4B740',
+  goldDark: '#D99E2B',
+  teal: '#5AD1BE',
+  blue: '#9CC2FF',
+  coral: '#FFB4A8',
+  // Over the screen, behind a sheet.
+  shade: 'rgba(0, 0, 0, 0.6)',
 };
 
 export const F = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semi: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
+  regular: 'Sora_400Regular',
+  medium: 'Sora_500Medium',
+  semi: 'Sora_600SemiBold',
+  bold: 'Sora_700Bold',
 };

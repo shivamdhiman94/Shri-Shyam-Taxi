@@ -41,87 +41,89 @@ export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmi
     },
   ];
   const general: Item[] = [
+    { icon: 'view-dashboard', label: 'Admin Panel', onPress: onAdmin, roles: ['admin'] },
+    { icon: 'check-decagram', label: 'Become a verified supplier', onPress: onSupplier, roles: ['customer'] },
     { icon: 'information', label: 'About Us', onPress: onAbout },
     { icon: 'lock', label: 'Privacy Policy' },
     { icon: 'puzzle', label: 'App Tutorials', onPress: () => onOpen('App Tutorials') },
-    { icon: 'check-decagram', label: 'Become a verified supplier', onPress: onSupplier, roles: ['customer'] },
     { icon: 'headset', label: 'Help & Support', onPress: () => onOpen('Help & Support') },
     ...(account.maySetUpCodes
       ? [{ icon: 'shield-key' as const, label: 'Authenticator App', onPress: () => onOpen('Codes') }]
       : []),
-    { icon: 'view-dashboard', label: 'Admin Panel', onPress: onAdmin, roles: ['admin'] },
-    { icon: 'logout', label: 'Logout', onPress: onLogout },
   ];
   const forRole = (items: Item[]) => items.filter(({ roles }) => !roles || roles.includes(account.role));
   const soon = (label: string) => Alert.alert(label, 'This is not available yet.');
 
   return (
     <>
-      <Pressable accessibilityRole="button" style={s.head} onPress={onPersonal}>
-        <Image source={require('../../assets/app/logo-badge.png')} style={s.logo} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${account.name ?? 'Add your name'}. Personal Information`}
+        style={s.head}
+        onPress={onPersonal}
+      >
         <View style={{ flex: 1 }}>
-          <Text style={s.name} numberOfLines={2}>
+          <Text style={s.name} numberOfLines={3}>
             {account.name ?? 'Add your name'}
           </Text>
           <View style={s.phoneRow}>
             <Text style={s.phone}>{toMobileNumber(account.phone ?? '')}</Text>
-            <Icon name="ion:checkmark-circle" size={21} color="#0A84FF" />
+            <Icon name="ion:checkmark-circle" size={18} color={C.teal} />
           </View>
         </View>
-        <Icon name="ion:chevron-forward" size={23} color="#7A3E12" />
+        <Image source={require('../../assets/app/logo-badge.png')} style={s.logo} />
       </Pressable>
-      {[
-        { title: 'Account', items: forRole(personal) },
-        { title: 'General', items: forRole(general) },
-      ].map((group) => (
-        <View key={group.title}>
-          <Text style={[styles.sectionTitle, s.groupTitle]}>{group.title}</Text>
-          <View style={[styles.card, s.group]}>
-            {group.items.map((item, i) => (
-              <Pressable
-                key={item.label}
-                accessibilityRole="button"
-                accessibilityLabel={item.label}
-                style={s.item}
-                onPress={item.onPress ?? (() => soon(item.label))}
-              >
-                <View style={s.icon}>
-                  <Icon name={item.icon} size={27} />
-                </View>
-                <View style={[s.itemText, i > 0 && s.line]}>
-                  <Text style={s.label}>{item.label}</Text>
-                  {item.value && <Text style={s.value}>{item.value}</Text>}
-                  <Icon name="ion:chevron-forward" size={20} />
-                </View>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      ))}
+
+      <View style={s.tiles}>
+        {forRole(personal).map(({ icon, label, value, onPress }) => (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            style={({ pressed }) => [styles.card, s.tile, pressed && { backgroundColor: C.raised }]}
+            onPress={onPress ?? (() => soon(label))}
+          >
+            <Icon name={icon} size={25} />
+            <View>
+              <Text style={s.tileText}>{label}</Text>
+              {value && <Text style={styles.muted}>{value}</Text>}
+            </View>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={{ marginTop: 14 }}>
+        {forRole(general).map(({ label, onPress }) => (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            style={s.item}
+            onPress={onPress ?? (() => soon(label))}
+          >
+            <Text style={s.label}>{label}</Text>
+            <Icon name="ion:chevron-forward" size={19} color={C.muted} />
+          </Pressable>
+        ))}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Logout" style={s.logout} onPress={onLogout}>
+        <Icon name="logout" size={21} color={C.coral} />
+        <Text style={[s.label, { color: C.coral }]}>Logout</Text>
+      </Pressable>
     </>
   );
 }
 
 const s = StyleSheet.create({
-  head: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    marginHorizontal: -18,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: C.bgTop,
-  },
-  logo: { width: 104, height: 104, borderRadius: 52 },
-  name: { fontFamily: F.bold, fontSize: 20, color: C.text, letterSpacing: -0.5 },
-  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 7 },
-  phone: { fontFamily: F.semi, fontSize: 18, color: '#14162B' },
-  groupTitle: { marginTop: 20, marginBottom: 10 },
-  group: { paddingLeft: 12 },
-  item: { flexDirection: 'row', alignItems: 'center', height: 50 },
-  icon: { width: 48 },
-  itemText: { flex: 1, height: '100%', flexDirection: 'row', alignItems: 'center', paddingRight: 12 },
-  line: { borderTopWidth: 1, borderTopColor: C.border },
-  label: { flex: 1, fontFamily: F.medium, fontSize: 15.5, color: C.text },
-  value: { fontFamily: F.medium, fontSize: 15, color: C.text, marginRight: 10 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, paddingTop: 20 },
+  logo: { width: 72, height: 72, borderRadius: 36 },
+  name: { fontFamily: F.bold, fontSize: 34, lineHeight: 41, letterSpacing: -1.3, color: C.text },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  phone: { fontFamily: F.regular, fontSize: 16, color: C.muted },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 24 },
+  tile: { flexGrow: 1, flexBasis: '40%', minHeight: 106, justifyContent: 'space-between', gap: 14, padding: 18 },
+  tileText: { fontFamily: F.semi, fontSize: 14.5, lineHeight: 20, color: C.text },
+  item: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderBottomWidth: 1, borderBottomColor: C.line },
+  label: { flex: 1, fontFamily: F.medium, fontSize: 15, color: C.text },
+  logout: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
 });

@@ -59,8 +59,8 @@ export function AdminPayments({ onBack }: { onBack: () => void }) {
         <PaymentCard key={payment.id} payment={payment}>
           {payment.status === 'received' && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
-              <SmallButton title="Refunded" color={C.navy} onPress={() => !busy && takeBack(payment, 'refunded')} />
-              <SmallButton title="Mistake" color={C.red} onPress={() => !busy && takeBack(payment, 'void')} />
+              <SmallButton title="Refunded" color={C.raised} onPress={() => !busy && takeBack(payment, 'refunded')} />
+              <SmallButton title="Mistake" color={C.coral} onPress={() => !busy && takeBack(payment, 'void')} />
             </View>
           )}
         </PaymentCard>

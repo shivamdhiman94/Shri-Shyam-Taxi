@@ -28,12 +28,12 @@ export async function startPush(): Promise<PushState> {
     await notifications.setNotificationChannelAsync('bookings', {
       name: 'Bookings and trips',
       importance: HIGH,
-      lightColor: C.orange,
+      lightColor: C.gold,
     });
     await notifications.setNotificationChannelAsync('chat', {
       name: 'Chat messages',
       importance: HIGH,
-      lightColor: C.orange,
+      lightColor: C.gold,
     });
   }
   let permission = await notifications.getPermissionsAsync();

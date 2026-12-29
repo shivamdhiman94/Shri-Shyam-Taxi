@@ -5,10 +5,10 @@ import { FilterSheet, StatusChips } from '../../components/BookingFilters';
 import { Button } from '../../components/Button';
 import { Header } from '../../components/Header';
 import { Notice } from '../../components/Notice';
-import { Route } from '../../components/Route';
 import { SearchBar } from '../../components/SearchBar';
+import { Status } from '../../components/Status';
 import { useBack } from '../../components/useBack';
-import { isFiltered, momentText, rupees, shortPlace, statusColor, statusLabel } from '../../data/bookingRules';
+import { isFiltered, momentText, rupees, shortPlace } from '../../data/bookingRules';
 import { usePages } from '../../data/useLoad';
 import { C, F } from '../../theme/colors';
 import { styles } from '../../theme/styles';
@@ -66,12 +66,11 @@ export function AdminBookings({ filter, setFilter, onOpen, onBack }: Props) {
           onPress={() => onOpen(booking.id)}
         >
           <View style={s.top}>
-            <Text style={s.id}>ID:{booking.number}</Text>
-            <Text style={[s.id, { color: statusColor(booking) }]}>
-              {statusLabel[booking.status]}
-            </Text>
+            <Status booking={booking} />
+            <Text style={styles.muted}>ID:{booking.number}</Text>
           </View>
-          <Route from={shortPlace(booking.from)} to={shortPlace(booking.to)} />
+          <Text style={s.to}>{shortPlace(booking.to)}</Text>
+          <Text style={styles.muted}>from {shortPlace(booking.from)}</Text>
           <Text style={[styles.muted, { marginTop: 6 }]}>
             {momentText(booking.pickupAt)} • {booking.trip}
           </Text>
@@ -94,8 +93,8 @@ export function AdminBookings({ filter, setFilter, onOpen, onBack }: Props) {
 }
 
 const s = StyleSheet.create({
-  card: { padding: 14, marginTop: 14 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 },
-  id: { fontFamily: F.semi, fontSize: 14.5, color: C.text },
-  fare: { fontFamily: F.bold, fontSize: 15, color: C.greenDeep },
+  card: { padding: 18, marginTop: 12 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 },
+  to: { fontFamily: F.semi, fontSize: 18, lineHeight: 25, letterSpacing: -0.4, color: C.text },
+  fare: { fontFamily: F.bold, fontSize: 15, color: C.text },
 });

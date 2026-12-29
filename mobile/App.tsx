@@ -1,7 +1,7 @@
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Sora_400Regular } from '@expo-google-fonts/sora/400Regular';
+import { Sora_500Medium } from '@expo-google-fonts/sora/500Medium';
+import { Sora_600SemiBold } from '@expo-google-fonts/sora/600SemiBold';
+import { Sora_700Bold } from '@expo-google-fonts/sora/700Bold';
 import { useFonts } from 'expo-font';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -10,11 +10,9 @@ import {
   KeyboardAvoidingView,
   ScrollView,
   StatusBar,
-  StyleSheet,
   Text,
-  View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { saveApplication, savePersonalInformation } from './src/api/account';
 import { postBooking } from './src/api/bookings';
 import { openBookingChat, openChat } from './src/api/chat';
@@ -29,10 +27,9 @@ import {
   logOut,
   onLoggedOut,
   restoreLogin,
-  type OtpPurpose,
   type Restored,
 } from './src/auth/auth';
-import { BottomNav } from './src/components/BottomNav';
+import { BottomNav, NAV_SPACE } from './src/components/BottomNav';
 import { Button } from './src/components/Button';
 import { DriverCard, InviteCards } from './src/components/HomeCards';
 import { Notice as ListNotice } from './src/components/Notice';
@@ -62,7 +59,6 @@ import { PersonalInformationScreen } from './src/screens/PersonalInformationScre
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { SupplierApplicationScreen } from './src/screens/SupplierApplicationScreen';
 import { VehiclesScreen } from './src/screens/VehiclesScreen';
-import { VerifyPhoneScreen } from './src/screens/VerifyPhoneScreen';
 import { C } from './src/theme/colors';
 import { styles } from './src/theme/styles';
 import type {
@@ -86,7 +82,7 @@ export default function App() {
   );
 }
 
-type Screen = 'loading' | 'offline' | 'login' | OtpPurpose | 'home';
+type Screen = 'loading' | 'offline' | 'login' | 'home';
 
 function Main() {
   const [screen, setScreen] = useState<Screen>('loading');
@@ -94,10 +90,10 @@ function Main() {
   const [phone, setPhone] = useState('');
   // If the font cannot be loaded, the app still opens with the phone's own font.
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
+    Sora_400Regular,
+    Sora_500Medium,
+    Sora_600SemiBold,
+    Sora_700Bold,
   });
 
   const enter = () => {
@@ -143,32 +139,14 @@ function Main() {
       />
     );
   }
-  if (screen === 'signUp' || screen === 'forgotPassword') {
-    return (
-      <VerifyPhoneScreen
-        purpose={screen}
-        phone={phone}
-        setPhone={setPhone}
-        onBack={() => setScreen('login')}
-        onLogin={enter}
-      />
-    );
-  }
-  if (screen === 'login') {
-    return (
-      <LoginScreen
-        phone={phone}
-        setPhone={setPhone}
-        onLogin={enter}
-        onSignUp={() => setScreen('signUp')}
-        onForgotPassword={() => setScreen('forgotPassword')}
-      />
-    );
+  if (screen === 'login' && (fontsLoaded || fontError)) {
+    return <LoginScreen phone={phone} setPhone={setPhone} onLogin={enter} />;
   }
   return (
     <SafeAreaView style={[styles.safe, { justifyContent: 'center', padding: 24 }]}>
+      <StatusBar barStyle="light-content" />
       {screen !== 'offline' ? (
-        <ActivityIndicator size="large" color={C.orange} />
+        <ActivityIndicator size="large" color={C.gold} />
       ) : (
         <>
           <Text style={[styles.sectionTitle, { textAlign: 'center' }]}>No internet connection</Text>
@@ -180,7 +158,8 @@ function Main() {
 }
 
 // Screen state lives here so it is kept when the user switches tabs, and is gone after a logout.
-const RECENT = 3;
+// The first screen shows the nearest trip of these.
+const RECENT = 20;
 // A page on top of the tabs. They lie on top of each other, so "back" returns to the one before.
 type Page =
   | { name: 'About' | 'Personal' | 'Supplier' | 'Notifications' | InfoPage }
@@ -220,6 +199,7 @@ function Home({ account, refresh, onLogout }: HomeProps) {
   const [tab, setTab] = useState<Tab>('Market');
   const [pages, setPages] = useState<Page[]>([]);
   const page = pages.at(-1);
+  const { bottom } = useSafeAreaInsets();
   // Suppliers and drivers work with the bookings they get, everyone else with those they make.
   const works = account.role === 'supplier' || account.role === 'driver';
   const [form, setForm] = useState<BookingForm>(emptyForm);
@@ -383,8 +363,8 @@ function Home({ account, refresh, onLogout }: HomeProps) {
 
   if (page?.name === 'Admin') {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: C.white }]}>
-        <StatusBar barStyle="dark-content" />
+      <SafeAreaView style={styles.safe}>
+        <StatusBar barStyle="light-content" />
         <AdminScreen account={account} first={page.first} onBack={back} onLogout={onLogout} />
       </SafeAreaView>
     );
@@ -392,9 +372,7 @@ function Home({ account, refresh, onLogout }: HomeProps) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" />
-      {/* The peach glow at the top of every screen. */}
-      <View style={glow.top} />
+      <StatusBar barStyle="light-content" />
       <KeyboardAvoidingView style={styles.app} behavior="padding">
         {page?.name === 'Chat' ? (
           <ConversationScreen account={account} chatId={page.id} onBack={back} />
@@ -405,7 +383,7 @@ function Home({ account, refresh, onLogout }: HomeProps) {
             onScroll={({ nativeEvent }) => (position.current = nativeEvent.contentOffset.y)}
             scrollEventThrottle={100}
             onContentSizeChange={(_, height) => goBackTo(height)}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[styles.content, !page && { paddingBottom: NAV_SPACE + bottom }]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -559,14 +537,3 @@ function BackToMarket({ onBack }: { onBack: () => void }) {
   useBack(onBack);
   return null;
 }
-
-const glow = StyleSheet.create({
-  top: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 260,
-    experimental_backgroundImage: 'linear-gradient(#FDF1E6, #FBF5F1)',
-  },
-});

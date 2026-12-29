@@ -26,8 +26,27 @@ export const allStatuses = Object.keys(statusLabel) as BookingStatus[];
 type WithStatus = Pick<Booking, 'status'>;
 export const isActive = ({ status }: WithStatus) =>
   ['pending', 'confirmed', 'assigned', 'on_trip'].includes(status);
-export const statusColor = (booking: WithStatus) =>
-  isActive(booking) ? C.green : booking.status === 'completed' ? C.orange : C.red;
+const colors: Record<BookingStatus, string> = {
+  pending: C.gold,
+  confirmed: C.blue,
+  assigned: C.teal,
+  on_trip: C.teal,
+  completed: C.muted,
+  cancelled: C.coral,
+  expired: C.coral,
+};
+export const statusColor = ({ status }: WithStatus) => colors[status];
+// The trip that is running, or else the one that starts next.
+export function nextTrip<T extends Pick<Booking, 'status' | 'pickupAt'>>(bookings: T[]): T | null {
+  const [first] = bookings
+    .filter(isActive)
+    .sort(
+      (one, two) =>
+        Number(two.status === 'on_trip') - Number(one.status === 'on_trip') ||
+        one.pickupAt.getTime() - two.pickupAt.getTime(),
+    );
+  return first ?? null;
+}
 // Only decides whether the button is shown. The database decides whether it works.
 export const canCancel = ({ status }: Booking) => ['pending', 'confirmed', 'assigned'].includes(status);
 
@@ -55,6 +74,11 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function dateText(date: string) {
   const [year, month, day] = date.split('-').map(Number);
   return `${MONTHS[month - 1]} ${day}, ${year}`;
+}
+// "31" and "Dec"
+export function bigDate(date: string) {
+  const [, month, day] = date.split('-').map(Number);
+  return { day: String(day), month: MONTHS[month - 1] };
 }
 // "06:05 PM"
 export function timeText(time: string) {

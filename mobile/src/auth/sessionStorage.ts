@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-// Where the login session (its tokens, never the password) is kept.
+// Where the login session (its tokens, never the OTP) is kept.
 //
 // It is always in memory. With "Remember Me" it is also in the phone's secure storage (Keychain on
 // iOS, Keystore on Android), so the person is still signed in after closing the app.

@@ -8,24 +8,25 @@ export function Button({ title, onPress, arrow = false }: { title: string; onPre
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
-      style={({ pressed }) => [s.button, pressed && { backgroundColor: C.orangeDark }]}
+      style={({ pressed }) => [s.button, pressed && { backgroundColor: C.goldDark }]}
     >
       <Text style={s.text}>{title}</Text>
-      {arrow && <Icon name="ion:arrow-forward" size={20} color={C.white} />}
+      {arrow && <Icon name="ion:arrow-forward" size={20} color={C.ink} />}
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
   button: {
-    height: 52,
-    borderRadius: 20,
-    backgroundColor: C.orange,
+    minHeight: 54,
+    borderRadius: 27,
+    paddingHorizontal: 20,
+    backgroundColor: C.gold,
     flexDirection: 'row',
     gap: 10,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 14,
   },
-  text: { fontFamily: F.semi, fontSize: 17, color: C.white },
+  text: { fontFamily: F.semi, fontSize: 16, color: C.ink },
 });

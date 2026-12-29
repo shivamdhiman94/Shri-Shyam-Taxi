@@ -44,7 +44,7 @@ ${people.map((person) => `# ${PHONES[person].slice(2)}\n${person}_OTP=${codes[pe
 );
 
 await inTemporaryFolder(async (folder) => {
-  // The settings from config.jsonc, where every comment is on a line of its own, with three changes.
+  // The settings from config.jsonc, where every comment is on a line of its own, with four changes.
   const text = await readFile(path.join(supabaseDir, 'config.jsonc'), 'utf8');
   const config = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
   config.project_id = 'shri-shyam-taxi-test';
@@ -55,6 +55,8 @@ await inTemporaryFolder(async (folder) => {
     // test project cannot send an SMS to anyone.
     twilio: { enabled: true, account_sid: 'none', message_service_sid: 'none', auth_token: 'none' },
   });
+  // The tests sign in much more often than people do, and all from one internet address.
+  config.auth.rate_limit.token_verifications = 300;
   delete config.auth.hook;
   delete config.functions;
 

@@ -90,7 +90,7 @@ export async function startSharing(bookingId: string): Promise<void> {
         foregroundService: {
           notificationTitle: 'Your location is shared',
           notificationBody: 'The customer of your trip can see where you are.',
-          notificationColor: C.orange,
+          notificationColor: C.gold,
           killServiceOnDestroy: true,
         },
       });

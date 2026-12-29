@@ -18,13 +18,8 @@ export function explain(error: unknown): AppProblem {
       return new AppProblem('Too many attempts. Please wait a few minutes and try again.');
     }
     switch (error.code) {
-      case 'invalid_credentials':
-      case 'phone_not_confirmed':
-        return new AppProblem('The mobile number or password is not correct.');
       case 'otp_expired':
         return new AppProblem('This OTP is wrong or has expired.');
-      case 'weak_password':
-        return new AppProblem('Please choose a stronger password.');
       case 'insufficient_aal':
         return new CodeNeeded('Enter the code from your authenticator app first.');
       case 'mfa_verification_failed':
@@ -52,72 +47,43 @@ async function refuseBlocked(): Promise<never> {
 async function openAccount() {
   const found = await loadAccount();
   if (found === 'blocked') return refuseBlocked();
-  if (found === 'signedOut') throw new AppProblem('Please log in again.');
+  if (found === 'signedOut') {
+    await logOut();
+    throw new AppProblem('Please ask for a new OTP.');
+  }
   account = found;
 }
 
-export async function logIn(phone: string, password: string, remember: boolean) {
-  try {
-    await forgetSession();
-    const { error } = await server().auth.signInWithPassword({ phone: fullNumber(phone), password });
-    if (error) throw error;
-    await openAccount();
-    await rememberSession(remember);
-  } catch (error) {
-    await logOut();
-    throw explain(error);
-  }
-}
-
-export type OtpPurpose = 'signUp' | 'forgotPassword';
-
-export async function sendOtp(phone: string, purpose: OtpPurpose) {
+// The same for a new and for a known number, so nobody can use this to find out who has an account.
+export async function sendOtp(phone: string) {
   try {
     const { error } = await server().auth.signInWithOtp({
       phone: fullNumber(phone),
-      options: { shouldCreateUser: purpose === 'signUp' },
-    });
-    // "otp_disabled" means there is no such account. The screen words it so that nobody can use
-    // this to find out who has one.
-    if (error && error.code !== 'otp_disabled') throw error;
-  } catch (error) {
-    throw explain(error);
-  }
-}
-
-// Signs the person in, in memory only. The login is complete after setPassword.
-export async function checkOtp(phone: string, otp: string): Promise<{ hadAccount: boolean }> {
-  try {
-    await forgetSession();
-    const { data, error } = await server().auth.verifyOtp({
-      phone: fullNumber(phone),
-      token: otp,
-      type: 'sms',
+      options: { shouldCreateUser: true },
     });
     if (error) throw error;
-    // An OTP works only once, so a check that cannot be made does not stop here. setPassword makes it again.
-    if ((await loadAccount().catch(() => null)) === 'blocked') await refuseBlocked();
-    // The profile is made when a number is verified for the first time.
-    const profile = await server()
-      .from('profiles')
-      .select('created_at')
-      .eq('id', data.user?.id ?? '')
-      .maybeSingle<{ created_at: string }>();
-    const signedInAt = Date.parse(data.user?.last_sign_in_at ?? '');
-    return { hadAccount: signedInAt - Date.parse(profile.data?.created_at ?? '') > 60_000 };
+    verified = null;
   } catch (error) {
     throw explain(error);
   }
 }
 
-// Also signs the account out on every other phone.
-export async function setPassword(password: string, remember: boolean) {
+// An OTP works only once. When it was right but the account could not be loaded, the next try continues from there.
+let verified: { phone: string; otp: string } | null = null;
+
+// Logs in, and makes the account when the number is new.
+export async function logIn(phone: string, otp: string, remember: boolean) {
   try {
-    const { error } = await server().auth.updateUser({ password });
-    if (error && error.code !== 'same_password') throw error;
-    if (error) await server().auth.signOut({ scope: 'others' });
+    if (verified?.phone !== phone || verified.otp !== otp) {
+      verified = null;
+      await forgetSession();
+      const { error } = await server().auth.verifyOtp({ phone: fullNumber(phone), token: otp, type: 'sms' });
+      if (error) throw error;
+      verified = { phone, otp };
+    }
     await openAccount();
     await rememberSession(remember);
+    verified = null;
   } catch (error) {
     throw explain(error);
   }
@@ -127,6 +93,7 @@ export async function setPassword(password: string, remember: boolean) {
 // this also works without internet; the server is then told to end it as well.
 export async function logOut() {
   account = null;
+  verified = null;
   const saved = await sessionStorage.getItem(SESSION_KEY);
   await forgetSession();
   const token = saved ? (JSON.parse(saved) as { access_token?: string }).access_token : undefined;

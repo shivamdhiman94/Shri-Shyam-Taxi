@@ -26,7 +26,7 @@ export function FormField({ label, locked = false, ...props }: Props) {
 }
 
 const s = StyleSheet.create({
-  label: { fontFamily: F.semi, fontSize: 14.5, color: C.text, marginBottom: 8, marginLeft: 4 },
-  box: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15 },
-  input: { flex: 1, height: '100%', padding: 0, fontFamily: F.regular, fontSize: 15.5, color: C.text },
+  label: { fontFamily: F.semi, fontSize: 14, color: C.text, marginBottom: 8, marginLeft: 4 },
+  box: { height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 },
+  input: { flex: 1, height: '100%', padding: 0, fontFamily: F.regular, fontSize: 15, color: C.text },
 });

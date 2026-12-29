@@ -1,44 +1,43 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, F } from '../theme/colors';
-import { styles } from '../theme/styles';
+import { EDGE, shadow } from '../theme/styles';
 import type { Tab } from '../types';
 import { Icon, type IconName } from './Icon';
 
-const tabs: { tab: Tab; icon: IconName; selected: IconName }[] = [
-  { tab: 'Market', icon: 'home-variant-outline', selected: 'home-variant' },
-  { tab: 'My Bookings', icon: 'camera-outline', selected: 'camera' },
-  { tab: 'Post', icon: 'plus', selected: 'plus' },
-  { tab: 'Chat', icon: 'ion:chatbubbles-outline', selected: 'ion:chatbubbles' },
-  { tab: 'Profile', icon: 'account-outline', selected: 'account' },
+const tabs: { tab: Tab; name: string; icon: IconName }[] = [
+  { tab: 'Market', name: 'Home', icon: 'home-variant-outline' },
+  { tab: 'My Bookings', name: 'Bookings', icon: 'clipboard-text-outline' },
+  { tab: 'Post', name: 'Book', icon: 'plus' },
+  { tab: 'Chat', name: 'Chat', icon: 'ion:chatbubble-outline' },
+  { tab: 'Profile', name: 'Profile', icon: 'account-outline' },
 ];
+
+const HEIGHT = 66;
+const GAP = 14;
+// The bar lies over the screen, so the content ends this much higher.
+export const NAV_SPACE = HEIGHT + GAP + 24;
 
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
   const { bottom } = useSafeAreaInsets();
   return (
-    <View style={[s.bar, { paddingBottom: bottom, height: 66 + bottom }]}>
+    <View style={[s.bar, { bottom: bottom + GAP }]}>
       {tabs.map((item) => {
-        const color = item.tab === tab ? C.orange : C.muted;
+        const on = item.tab === tab;
         return (
           <Pressable
             key={item.tab}
             accessibilityRole="tab"
-            accessibilityLabel={item.tab === 'Post' ? 'Create Booking' : item.tab}
-            accessibilityState={{ selected: item.tab === tab }}
+            accessibilityLabel={item.name}
+            accessibilityState={{ selected: on }}
             onPress={() => onChange(item.tab)}
-            style={s.item}
+            style={[s.item, on && s.on]}
           >
-            {item.tab === 'Post' ? (
-              <View style={[styles.round, s.plus]}>
-                <Icon name="plus" size={29} color={C.white} />
-              </View>
-            ) : (
-              <>
-                <Icon name={item.tab === tab ? item.selected : item.icon} size={27} color={color} />
-                <Text style={[s.label, { color }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {item.tab}
-                </Text>
-              </>
+            <Icon name={item.icon} size={24} color={on ? C.ink : C.text} />
+            {on && (
+              <Text style={s.label} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                {item.name}
+              </Text>
             )}
           </Pressable>
         );
@@ -49,13 +48,18 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) =>
 
 const s = StyleSheet.create({
   bar: {
+    position: 'absolute',
+    left: EDGE,
+    right: EDGE,
+    height: HEIGHT,
     flexDirection: 'row',
-    backgroundColor: '#FEF9F5',
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-    paddingHorizontal: 2,
+    alignItems: 'center',
+    borderRadius: HEIGHT / 2,
+    backgroundColor: C.raised,
+    paddingHorizontal: 7,
+    ...shadow,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  label: { fontFamily: F.medium, fontSize: 11, letterSpacing: -0.1, marginTop: 2 },
-  plus: { width: 48, height: 48, backgroundColor: C.plus },
+  item: { flexGrow: 1, minWidth: 44, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  on: { flexGrow: 0, flexDirection: 'row', gap: 8, paddingHorizontal: 17, backgroundColor: C.gold },
+  label: { fontFamily: F.semi, fontSize: 14, color: C.ink },
 });

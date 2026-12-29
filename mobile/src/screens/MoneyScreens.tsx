@@ -113,7 +113,7 @@ export function EarningsScreen({ onBack }: { onBack: () => void }) {
               </View>
               <Text style={styles.muted}>{momentText(one.completedAt)}</Text>
               {one.driver && <Text style={styles.muted}>Driver: {one.driver}</Text>}
-              <Text style={[styles.muted, one.received < one.fare && { color: C.red }]}>
+              <Text style={[styles.muted, one.received < one.fare && { color: C.coral }]}>
                 {one.received >= one.fare ? 'Paid' : `${rupees(one.received)} recorded as paid`}
               </Text>
             </View>
@@ -128,5 +128,5 @@ const s = StyleSheet.create({
   card: { padding: 16, marginTop: 14, gap: 4 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   title: { flexShrink: 1, fontFamily: F.semi, fontSize: 14.5, color: C.text },
-  amount: { fontFamily: F.bold, fontSize: 15.5, color: C.greenDeep },
+  amount: { fontFamily: F.bold, fontSize: 15.5, color: C.teal },
 });

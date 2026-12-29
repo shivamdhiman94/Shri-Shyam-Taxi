@@ -9,12 +9,14 @@ import { phone, startApp } from './phone.mjs';
 import { envFile, inTemporaryFolder, openProject, PHONES, readEnv } from './project.mjs';
 
 const { check, crashed, finish } = checklist();
-const { sql, call, people, password } = await openProject();
+const { sql, call, people } = await openProject();
 const env = await readEnv(envFile);
 process.env.EXPO_PUBLIC_SUPABASE_URL = env.SUPABASE_URL;
 process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = env.SUPABASE_PUBLISHABLE_KEY;
 // The number as people type it: without +91.
 const typed = (person) => PHONES[person].slice(2);
+// The test project accepts the fixed code of a number at any time, so this needs no new OTP.
+const logIn = (app, person, remember = true) => app.logIn(typed(person), people[person].otp, remember);
 const problem = async (work) => {
   try {
     await work();
@@ -55,7 +57,7 @@ async function testLogin(folder) {
       account?.role === name &&
       account.phone === people[role].phone &&
       account.name === saved.find((row) => row.phone === people[role].phone).full_name;
-    seen = await problem(() => app.logIn(typed(role), password, true));
+    seen = await problem(() => logIn(app, role));
     check(`${name}: can log in`, seen === null, seen);
     seen = app.currentAccount();
     check(`${name}: the app knows role, name and number after the login`, isRight(seen), seen);
@@ -73,13 +75,13 @@ async function testLogin(folder) {
       seen = await app.restoreLogin();
       check(`${name}: blocked meanwhile, is refused after a restart`, seen === 'blocked', seen);
       check(`${name}: and nothing stays on the phone`, app.currentAccount() === null && phone.isEmpty());
-      seen = await problem(() => app.logIn(typed(role), password, true));
+      seen = await problem(() => logIn(app, role));
       check(`${name}: blocked, cannot log in again`, seen?.startsWith('This account is blocked'), seen);
     } finally {
       await setStatus(role, 'active');
     }
 
-    seen = await problem(() => app.logIn(typed(role), password, true));
+    seen = await problem(() => logIn(app, role));
     check(`${name}: unblocked, can log in again`, seen === null && isRight(app.currentAccount()), seen);
     await app.logOut();
     check(`${name}: can log out, and nothing stays on the phone`, app.currentAccount() === null && phone.isEmpty());
@@ -88,7 +90,7 @@ async function testLogin(folder) {
     check(`${name}: is still signed out after a restart`, seen === 'signedOut', seen);
   }
 
-  await app.logIn(typed('CUSTOMER'), password, true);
+  await logIn(app, 'CUSTOMER');
   app = await startApp(folder);
   seen = await withoutDatabase(noInternet, () => app.restoreLogin());
   check('no internet: nobody gets in unchecked', seen === 'offline' && app.currentAccount() === null, seen);
@@ -97,50 +99,59 @@ async function testLogin(folder) {
   app = await startApp(folder);
   seen = await withoutDatabase(refusesLogin, () => app.restoreLogin());
   check('login no longer valid: the app asks to log in', seen === 'signedOut' && phone.isEmpty(), seen);
-  seen = await withoutDatabase(noInternet, () => problem(() => app.logIn(typed('CUSTOMER'), password, true)));
+  seen = await withoutDatabase(noInternet, () => problem(() => logIn(app, 'CUSTOMER')));
   check('no internet: a login that cannot be checked is refused', seen?.startsWith('Could not reach'), seen);
   check('no internet: and nothing of it stays', app.currentAccount() === null && phone.isEmpty());
 
-  seen = await problem(() => app.logIn(typed('BLOCKED_CUSTOMER'), password, true));
+  seen = await problem(() => logIn(app, 'BLOCKED_CUSTOMER'));
   check('blocked customer: is told so', seen?.startsWith('This account is blocked'), seen);
   seen = await app.restoreLogin();
   check('blocked customer: is not signed in', seen === 'signedOut', seen);
-  seen = await problem(() => app.logIn(typed('CUSTOMER'), 'Wrong1234', true));
-  check('wrong password: is refused', seen === 'The mobile number or password is not correct.', seen);
 
-  seen = await problem(() => app.sendOtp(typed('NEW_PERSON'), 'signUp'));
-  check('new person: can ask for an OTP', seen === null, seen);
-  const wrongOtp = String((Number(people.NEW_PERSON.otp) + 1) % 1_000_000).padStart(6, '0');
-  seen = await problem(() => app.checkOtp(typed('NEW_PERSON'), wrongOtp));
-  check('new person: a wrong OTP is refused', seen === 'This OTP is wrong or has expired.', seen);
-  seen = await app.checkOtp(typed('NEW_PERSON'), people.NEW_PERSON.otp);
-  check('new person: the right OTP is accepted', seen.hadAccount === false, seen);
-  seen = await problem(() => app.setPassword(password, true));
-  check('new person: can choose a password', seen === null, seen);
+  seen = await problem(() => app.sendOtp(typed('CUSTOMER')));
+  check('known number: can ask for an OTP', seen === null, seen);
+  const wrong = (person) => String((Number(people[person].otp) + 1) % 1_000_000).padStart(6, '0');
+  seen = await problem(() => app.logIn(typed('CUSTOMER'), wrong('CUSTOMER'), true));
+  check('known number: a wrong OTP is refused', seen === 'This OTP is wrong or has expired.', seen);
+  check('known number: and nobody is signed in', app.currentAccount() === null && phone.isEmpty());
+
+  // An OTP works only once. The login goes on with the one that was accepted when the internet is back.
+  seen = await withoutDatabase(noInternet, () => problem(() => logIn(app, 'CUSTOMER')));
+  check('internet lost after the OTP: the app says so', seen?.startsWith('Could not reach'), seen);
+  let asked = 0;
+  const real = globalThis.fetch;
+  globalThis.fetch = (to, ...rest) => {
+    if (String(to?.url ?? to).includes('/auth/v1/verify')) asked += 1;
+    return real(to, ...rest);
+  };
+  try {
+    seen = await problem(() => logIn(app, 'CUSTOMER'));
+  } finally {
+    globalThis.fetch = real;
+  }
+  check('internet lost after the OTP: the next try needs no new one', seen === null && asked === 0, { seen, asked });
+  await app.logOut();
+  seen = await problem(() => app.logIn(typed('CUSTOMER'), wrong('CUSTOMER'), true));
+  check('after a logout, an accepted OTP no longer counts', seen === 'This OTP is wrong or has expired.', seen);
+
+  await logIn(app, 'CUSTOMER', false);
+  check('without "Remember Me": nothing stays on the phone', app.currentAccount() !== null && phone.isEmpty());
+  app = await startApp(folder);
+  seen = await app.restoreLogin();
+  check('without "Remember Me": is signed out after a restart', seen === 'signedOut', seen);
+
+  seen = await problem(() => app.sendOtp(typed('NEW_PERSON')));
+  check('new number: can ask for an OTP the same way', seen === null, seen);
+  seen = await problem(() => app.logIn(typed('NEW_PERSON'), wrong('NEW_PERSON'), true));
+  check('new number: a wrong OTP is refused', seen === 'This OTP is wrong or has expired.', seen);
+  seen = await problem(() => logIn(app, 'NEW_PERSON'));
+  check('new number: the right OTP makes the account and signs in', seen === null, seen);
   seen = app.currentAccount();
   const isNew = seen?.role === 'customer' && seen.name === null && seen.phone === people.NEW_PERSON.phone;
-  check('new person: is a customer without a name yet', isNew, seen);
+  check('new number: is a customer without a name yet', isNew, seen);
   await app.logOut();
-  seen = await problem(() => app.logIn(typed('NEW_PERSON'), password, false));
-  check('new person: can log in with it', seen === null, seen);
-  await app.logOut();
-  // The number is new again for the next time. The other account gets older, because the app treats an account as
-  // new for one minute.
-  await sql(`
-    delete from auth.users where phone = '${PHONES.NEW_PERSON}';
-    update public.profiles set created_at = created_at - interval '2 minutes'
-    where phone = '${people.OTHER_CUSTOMER.phone}';
-  `);
-
-  seen = await problem(() => app.sendOtp(typed('OTHER_CUSTOMER'), 'forgotPassword'));
-  check('forgotten password: an OTP can be requested', seen === null, seen);
-  seen = await app.checkOtp(typed('OTHER_CUSTOMER'), people.OTHER_CUSTOMER.otp);
-  check('forgotten password: the app sees that there is an account', seen.hadAccount === true, seen);
-  seen = await problem(() => app.setPassword(password, true));
-  check('forgotten password: a password can be saved', seen === null, seen);
-  await app.logOut();
-  seen = await problem(() => app.sendOtp('6400000098', 'forgotPassword'));
-  check('forgotten password: the answer does not tell that a number is unknown', seen === null, seen);
+  // The number is new again for the next time.
+  await sql(`delete from auth.users where phone = '${PHONES.NEW_PERSON}'`);
 }
 
 // A second login of the admin, with the second step, to look at everything and to approve applications.
@@ -152,7 +163,8 @@ async function openAdmin() {
     where a.profile_id = (select id from public.profiles where phone = '${people.ADMIN.phone}')
   `);
   const post = async (route, values, token) => (await call('POST', `/auth/v1/${route}`, values, token)).body;
-  const first = (await post('token?grant_type=password', { phone: people.ADMIN.phone, password })).access_token;
+  const { phone, otp } = people.ADMIN;
+  const first = (await post('verify', { type: 'sms', phone, token: otp })).access_token;
   const challenge_id = (await post(`factors/${factor.id}/challenge`, {}, first)).id;
   const code = authenticatorCode(factor.secret);
   adminToken = (await post(`factors/${factor.id}/verify`, { challenge_id, code }, first)).access_token;
@@ -193,7 +205,7 @@ async function testDetails(folder) {
       const id = idOf(role);
       const city = role === 'DRIVER' ? '' : 'जयपुर';
       const start = await details();
-      await app.logIn(typed(role), password, true);
+      await logIn(app, role);
       const account = app.currentAccount();
       seen = await app.savePersonalInformation(id, `राम ${name}`, city);
       check(`${name}: can save the own name and city`, seen === true, seen);
@@ -282,7 +294,7 @@ async function testDetails(folder) {
 
 async function testInput(folder, id) {
   const app = await startApp(folder);
-  await app.logIn(typed('CUSTOMER'), password, true);
+  await logIn(app, 'CUSTOMER');
   const account = app.currentAccount();
   const start = await details();
   const save = (name, city) => problem(() => app.savePersonalInformation(id, name, city));
@@ -321,7 +333,7 @@ async function testApplication(folder, id) {
   const stored = (business_name, business_city, application) =>
     except(start, 'CUSTOMER', { business_name, business_city, application });
 
-  await app.logIn(typed('CUSTOMER'), password, true);
+  await logIn(app, 'CUSTOMER');
   const account = app.currentAccount();
   check('application: there is none at first', account.application === null, account);
   let seen = await table().insert({ id, business_name: 'Test Taxi', city: 'Jaipur', status: 'approved' }).select('id');
@@ -505,7 +517,7 @@ async function testBookings(folder) {
   let seen;
   try {
     // Every vehicle with both trips.
-    await app.logIn(typed('CUSTOMER'), password, true);
+    await logIn(app, 'CUSTOMER');
     seen = await asAdmin('GET', 'vehicle_types?select=id,name&is_active=eq.true&order=sort_order', null);
     check('vehicles: the app has the same eight as the database', same(seen, app.vehicles) && seen.length === 8, seen);
     for (const { id: vehicle, name } of app.vehicles) {
@@ -564,7 +576,7 @@ async function testBookings(folder) {
     let count = (await added()).length;
     for (const role of ['SUPPLIER', 'DRIVER', 'ADMIN']) {
       const own = idOf[people[role].phone];
-      await app.logIn(typed(role), password, true);
+      await logIn(app, role);
       seen = await problem(() => app.postBooking(own, filled(app)));
       check(`${role.toLowerCase()}: cannot book, the database refuses`, seen === refusal, seen);
       seen = await listOf(app, own);
@@ -578,7 +590,7 @@ async function testBookings(folder) {
 
     // Blocked while the app is open.
     app = await startApp(folder);
-    await app.logIn(typed('CUSTOMER'), password, true);
+    await logIn(app, 'CUSTOMER');
     const own = await app.postBooking(id, filled(app));
     const { id: ownId } = (await added()).find((row) => row.booking_number === own);
     count = (await added()).length;
@@ -920,7 +932,7 @@ async function testAttacks(app, id, other, added, admin) {
   check('attack: nobody can start or read the scheduler', seen.every(({ error }) => error !== null), seen);
 
   await app.logOut();
-  await app.logIn(typed('OTHER_CUSTOMER'), password, true);
+  await logIn(app, 'OTHER_CUSTOMER');
   seen = await listOf(app, id);
   check('attack: another customer sees none of them', same(seen, []), seen);
   seen = await table().select('id').eq('id', booking_id);
@@ -932,7 +944,7 @@ async function testAttacks(app, id, other, added, admin) {
   seen = await app.server().rpc('trip_details', { booking_id });
   check('attack: and gets no trip details', refused(seen), seen);
   await app.logOut();
-  await app.logIn(typed('CUSTOMER'), password, true);
+  await logIn(app, 'CUSTOMER');
   seen = await added();
   check('attack: none of that changed anything', same(seen, before), seen);
 }
@@ -940,7 +952,7 @@ async function testAttacks(app, id, other, added, admin) {
 // A booking on its way through the admin, as the customer sees it.
 async function testDriver(folder, id, idOf, admin) {
   const app = await startApp(folder);
-  await app.logIn(typed('CUSTOMER'), password, true);
+  await logIn(app, 'CUSTOMER');
   const number = await app.postBooking(id, filled(app));
   const mine = async () => (await listOf(app, id)).find((booking) => booking.number === number);
   const booking_id = (await mine()).id;
@@ -991,7 +1003,7 @@ async function testDriver(folder, id, idOf, admin) {
 
   // The supplier and the driver may read this booking now, but it is not one they made.
   for (const role of ['SUPPLIER', 'DRIVER']) {
-    await app.logIn(typed(role), password, true);
+    await logIn(app, role);
     seen = await app.server().from('bookings').select('id').eq('id', booking_id);
     const list = await listOf(app, idOf[people[role].phone]);
     const separate = seen.data?.length === 1 && list.length === 0;
@@ -1001,7 +1013,7 @@ async function testDriver(folder, id, idOf, admin) {
     check(`driver: the ${role.toLowerCase()} may read it, but it is not in the own list`, separate, [seen, list]);
     await app.logOut();
   }
-  await app.logIn(typed('ADMIN'), password, true);
+  await logIn(app, 'ADMIN');
   const code = authenticatorCode(factor.secret);
   const second = await app.server().auth.mfa.challengeAndVerify({ factorId: factor.id, code });
   seen = await app.server().from('bookings').select('id');
@@ -1010,7 +1022,7 @@ async function testDriver(folder, id, idOf, admin) {
   check('admin, second step: may read all, but the list shows only own ones', onlyOwn, [second.error, own]);
   await app.logOut();
 
-  await app.logIn(typed('CUSTOMER'), password, true);
+  await logIn(app, 'CUSTOMER');
   await admin('start_trip', { booking_id });
   seen = await mine();
   check('driver: is shown during the trip', seen.status === 'on_trip' && seen.driver?.name === crew.full_name, seen);
@@ -1029,7 +1041,7 @@ async function testDriver(folder, id, idOf, admin) {
 // Waits for the real scheduler, which runs every five minutes.
 async function testScheduler(folder) {
   const app = await startApp(folder);
-  await app.logIn(typed('OTHER_CUSTOMER'), password, true);
+  await logIn(app, 'OTHER_CUSTOMER');
   const [{ id }] = await sql(`select id from public.profiles where phone = '${people.OTHER_CUSTOMER.phone}'`);
   const make = (pickup) => `
     insert into public.bookings (customer_id, trip_type, vehicle_type_id, pickup_address, drop_address, pickup_at)

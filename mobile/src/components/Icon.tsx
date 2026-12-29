@@ -8,7 +8,7 @@ type IonName = ComponentProps<typeof Ionicons>['name'];
 export type IconName = MciName | `ion:${IonName}`;
 
 // One icon for the whole app. Names starting with "ion:" come from Ionicons.
-export function Icon({ name, size = 24, color = C.orange }: { name: IconName; size?: number; color?: string }) {
+export function Icon({ name, size = 24, color = C.gold }: { name: IconName; size?: number; color?: string }) {
   return name.startsWith('ion:') ? (
     <Ionicons name={name.slice(4) as IonName} size={size} color={color} />
   ) : (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { cancelBooking, loadBooking } from '../api/bookings';
 import { onChange } from '../api/live';
 import type { Restored } from '../auth/auth';
@@ -11,9 +11,11 @@ import { Header } from '../components/Header';
 import { Line } from '../components/Line';
 import { OwnTrip } from '../components/OwnTrip';
 import { ReceivedTrip } from '../components/ReceivedTrip';
+import { Route } from '../components/Route';
 import { SmallButton } from '../components/SmallButton';
+import { Status } from '../components/Status';
 import { useBack } from '../components/useBack';
-import { canCancel, isActive, momentText, rupees, statusColor, statusLabel } from '../data/bookingRules';
+import { canCancel, isActive, momentText, rupees, shortPlace, statusLabel } from '../data/bookingRules';
 import { useEvery } from '../data/useLoad';
 import { vehicleName } from '../data/vehicles';
 import { C, F } from '../theme/colors';
@@ -28,6 +30,21 @@ type Props = {
   onChat: (booking: BookingDetails) => void;
   onBack: () => void;
 };
+
+// What the trip is waiting for, for the customer. The others see where it goes.
+function headline({ own, status, driver, to }: BookingDetails) {
+  if (!own) return shortPlace(to);
+  const name = driver !== 'unknown' && driver?.name.split(' ')[0];
+  return {
+    pending: 'We are setting your fare',
+    confirmed: 'Your trip is confirmed',
+    assigned: name ? `${name} is your driver` : 'Your trip is confirmed',
+    on_trip: 'You are on your way',
+    completed: 'Trip completed',
+    cancelled: 'Trip cancelled',
+    expired: 'Trip expired',
+  }[status];
+}
 
 export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, onBack }: Props) {
   const [booking, setBooking] = useState<BookingDetails | null>(null);
@@ -101,7 +118,11 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
 
   return (
     <>
-      <Header title="Booking Details" onBack={onBack} />
+      <Header
+        title={booking ? `Trip ${booking.number}` : 'Booking Details'}
+        onBack={onBack}
+        right={booking && <Status booking={booking} />}
+      />
       {problem && (
         <View style={{ marginVertical: 16 }}>
           <Text style={[styles.muted, { textAlign: 'center' }]}>{problem}</Text>
@@ -109,25 +130,19 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
         </View>
       )}
       {!booking && !problem && (
-        <ActivityIndicator accessibilityLabel="Loading" color={C.orange} style={{ marginVertical: 24 }} />
+        <ActivityIndicator accessibilityLabel="Loading" color={C.gold} style={{ marginVertical: 24 }} />
       )}
       {booking && (
         <>
+          <Text style={[styles.headline, s.headline]}>{headline(booking)}</Text>
+          <Route
+            from={{ label: `Pickup, ${momentText(booking.pickupAt)}`, place: booking.from }}
+            to={{ label: 'Drop', place: booking.to }}
+          />
           <View style={[styles.card, s.card]}>
-            <View style={s.top}>
-              <Text style={s.id}>ID:{booking.number}</Text>
-              <View style={[styles.pill, { backgroundColor: statusColor(booking) }]}>
-                <Text style={styles.pillText}>{statusLabel[booking.status]}</Text>
-              </View>
-            </View>
-            <Line label="Pickup Location" value={booking.from} />
-            <Line label="Drop Location" value={booking.to} />
-            <Line label="Pickup" value={momentText(booking.pickupAt)} />
             {booking.returnAt && <Line label="Return" value={momentText(booking.returnAt)} />}
             <Line label="Trip Type" value={booking.trip} />
             <Line label="Vehicle Type" value={vehicleName(booking.vehicle)} />
-            {booking.fare !== null && <Line label="Fare" value={rupees(booking.fare)} />}
-            {booking.status === 'pending' && <Line label="Fare" value="After confirmation" />}
             {booking.notes && <Line label="Notes" value={booking.notes} />}
             {booking.own && (
               <>
@@ -135,6 +150,18 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
                 <Line label="Mobile Number" value={toMobileNumber(account.phone ?? '')} />
               </>
             )}
+          </View>
+          <View style={s.fare}>
+            <Text style={[styles.muted, { flexShrink: 1 }]}>
+              {booking.fare !== null && booking.own && isActive(booking) ? 'Pay by cash or UPI' : 'Fare'}
+            </Text>
+            <Text style={booking.fare !== null ? s.amount : s.value}>
+              {booking.fare !== null
+                ? rupees(booking.fare)
+                : booking.status === 'pending'
+                  ? 'After confirmation'
+                  : 'Not set'}
+            </Text>
           </View>
 
           {!booking.own && (
@@ -146,10 +173,10 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
             />
           )}
           {booking.own && isActive(booking) && (
-            <View style={[styles.card, s.card]}>
+            <View style={[styles.card, s.card, { overflow: 'hidden' }]}>
               <AssignedDriver driver={booking.driver} />
               {booking.driver !== null && booking.driver !== 'unknown' && booking.driver.model && (
-                <Line label="Vehicle" value={booking.driver.model} />
+                <Text style={styles.muted}>{booking.driver.model}</Text>
               )}
               <View style={s.chat}>
                 <SmallButton
@@ -158,6 +185,9 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
                   onPress={() => onChat(booking)}
                 />
               </View>
+              {booking.driver !== null && (
+                <Image source={require('../../assets/app/car.png')} style={s.car} resizeMode="contain" />
+              )}
             </View>
           )}
           {booking.own && ['assigned', 'on_trip'].includes(booking.status) && (
@@ -182,7 +212,7 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
             canCancel(booking) &&
             (reason === null ? (
               <Pressable accessibilityRole="button" hitSlop={8} style={s.cancel} onPress={() => setReason('')}>
-                <Text style={[styles.link, { color: C.red }]}>Cancel Booking</Text>
+                <Text style={[styles.link, { color: C.coral }]}>Cancel Booking</Text>
               </Pressable>
             ) : (
               <>
@@ -204,13 +234,15 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
 }
 
 const s = StyleSheet.create({
-  card: { padding: 16, marginTop: 14 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  id: { fontFamily: F.bold, fontSize: 17, color: C.text },
+  card: { padding: 18, paddingTop: 12, marginTop: 18 },
+  headline: { marginTop: 8, marginBottom: 20 },
+  fare: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: 16 },
+  amount: { fontFamily: F.bold, fontSize: 27, letterSpacing: -0.8, color: C.text },
+  car: { position: 'absolute', right: -26, bottom: 12, width: 190, height: 80 },
   value: { fontFamily: F.semi, fontSize: 14.5, color: C.text },
   chat: { flexDirection: 'row', marginTop: 14 },
   title: { marginTop: 22, marginBottom: 10 },
   step: { paddingVertical: 8 },
-  line: { borderTopWidth: 1, borderTopColor: C.border },
+  line: { borderTopWidth: 1, borderTopColor: C.line },
   cancel: { alignSelf: 'center', marginTop: 20, padding: 8 },
 });

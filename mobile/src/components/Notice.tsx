@@ -23,7 +23,7 @@ export function Notice({ problem, loading, onRetry, empty }: Props) {
     );
   }
   if (loading) {
-    return <ActivityIndicator accessibilityLabel="Loading" color={C.orange} style={{ marginVertical: 24 }} />;
+    return <ActivityIndicator accessibilityLabel="Loading" color={C.gold} style={{ marginVertical: 24 }} />;
   }
   return empty ? (
     <Text style={[styles.muted, { textAlign: 'center', marginVertical: 32 }]}>{empty}</Text>

@@ -62,7 +62,7 @@ export function CrewChoice({ bookingId, wanted, supplierId, now, busy, optional 
           <Text style={s.name}>{choice.name}</Text>
           {text && <Text style={[styles.muted, { fontSize: 13 }]}>{text}</Text>}
         </View>
-        <View style={[styles.round, s.radio, on && { borderColor: C.orange }]}>
+        <View style={[styles.round, s.radio, on && { borderColor: C.gold }]}>
           {on && <View style={[styles.round, s.dot]} />}
         </View>
       </Pressable>
@@ -96,6 +96,6 @@ const s = StyleSheet.create({
   label: { fontFamily: F.semi, fontSize: 14.5, color: C.text, marginTop: 16, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 },
   name: { fontFamily: F.medium, fontSize: 15, color: C.text },
-  radio: { width: 21, height: 21, borderWidth: 2, borderColor: '#BDBCC4' },
-  dot: { width: 11, height: 11, backgroundColor: C.orange },
+  radio: { width: 21, height: 21, borderWidth: 2, borderColor: C.off },
+  dot: { width: 11, height: 11, backgroundColor: C.gold },
 });

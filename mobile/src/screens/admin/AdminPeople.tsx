@@ -89,7 +89,7 @@ function People({ me, onChat }: ListProps) {
           <Line label="Since" value={momentText(person.since)} />
           <View style={s.buttons}>
             {person.phone && (
-              <SmallButton title="Call" icon="phone" color={C.green} onPress={() => void call(person.phone!)} />
+              <SmallButton title="Call" icon="phone" color={C.teal} onPress={() => void call(person.phone!)} />
             )}
             {person.id !== me && (
               <SmallButton
@@ -101,7 +101,7 @@ function People({ me, onChat }: ListProps) {
             {person.id !== me && (
               <SmallButton
                 title={person.status === 'active' ? 'Block' : 'Unblock'}
-                color={person.status === 'active' ? C.red : C.navy}
+                color={person.status === 'active' ? C.coral : C.raised}
                 onPress={() => !busy && setStatus(person)}
               />
             )}
@@ -164,7 +164,7 @@ function Suppliers({ me, onChat }: ListProps) {
           <Line label="Applied" value={momentText(supplier.since)} />
           <View style={s.buttons}>
             {supplier.phone && (
-              <SmallButton title="Call" icon="phone" color={C.green} onPress={() => void call(supplier.phone!)} />
+              <SmallButton title="Call" icon="phone" color={C.teal} onPress={() => void call(supplier.phone!)} />
             )}
             {supplier.id !== me && (
               <SmallButton
@@ -179,7 +179,7 @@ function Suppliers({ me, onChat }: ListProps) {
                 <SmallButton
                   key={one.to}
                   title={one.title}
-                  color={one.to === 'approved' ? C.navy : C.red}
+                  color={one.to === 'approved' ? C.raised : C.coral}
                   onPress={() => !busy && decide(supplier, one)}
                 />
               ))}

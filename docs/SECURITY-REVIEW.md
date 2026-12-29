@@ -270,7 +270,7 @@ This is what the project really has, read on 28 December 2026 at 22:36. The plan
 | Second step by authenticator app | On | Nothing |
 | Second step by SMS | Off | Nothing |
 | Shortest password | 8 characters | Nothing |
-| Letter and number in a password | Not enforced. Only the app asks for them | Must be enforced |
+| Letter and number in a password | Not enforced. The app has no password any more, but Supabase still accepts one directly | Must be enforced |
 | New password only within 24 hours of signing in | Off | On |
 | SMS for the whole project | 30 an hour | 100 an hour |
 | Limits per internet address, in 5 minutes | 30 sign-ins and OTP requests, 30 OTP checks, 150 token requests | Nothing |
@@ -295,10 +295,9 @@ No server function is deployed and no function secret is stored, so there is no 
 | Risk | What limits it now | What to do |
 |---|---|---|
 | Someone who has taken over an admin's SIM guesses the authenticator code | 15 tries a minute per internet address. From one address that is about a 6% chance in a full day | Remove the admin the same day (one command) |
-| Someone guesses a customer's password | 150 tries in 5 minutes per internet address. Supabase has no lock per account | Turn on CAPTCHA before the public launch. It needs a small app change |
 | Someone guesses an OTP | Each address gets about 40 tries in the 2 minutes before an OTP runs out, and there are 1,000,000 possible codes. 10 OTPs a day per number | An OTP of 8 digits would make this 100 times harder |
-| Someone uses up the SMS of the whole project (30 an hour now, 100 planned), so nobody can sign up. Daily login needs no SMS | Limits per number and address | CAPTCHA, and raise the limit as the business grows |
-| Someone uses up the 10 OTPs a day of another person's number. That person cannot sign up or reset the password for up to a day. Daily login needs no SMS | At most 5 OTPs an hour, so it takes over an hour | CAPTCHA makes it harder |
+| Someone uses up the SMS of the whole project (30 an hour now, 100 planned), so nobody can log in. Since 29 December 2026 every login needs an SMS | "Remember Me" keeps people signed in. Limits per number and address | CAPTCHA, and raise the limit as the business grows |
+| Someone uses up the 10 OTPs a day of another person's number. That person cannot log in for up to a day. Whoever is signed in stays signed in | At most 5 OTPs an hour, so it takes over an hour | Turn on CAPTCHA before the public launch. It needs a small app change |
 | Phone numbers from OTP requests are kept for a day, and longer if nobody asks for another OTP | Private table. Neither the app nor the server key can read it | Accept |
 | One customer creates very many bookings or messages | Nothing yet | Add a limit before the public launch |
 | A copied access token works after signing out | At most 1 hour. Blocking a person works at once | Accept |

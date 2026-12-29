@@ -59,6 +59,6 @@ export function CodeSheet({ onDone, onClose }: { onDone: () => void; onClose: ()
 }
 
 const s = StyleSheet.create({
-  outside: { flex: 1, minHeight: 60, backgroundColor: 'rgba(15, 26, 75, 0.35)' },
-  sheet: { backgroundColor: C.bg, padding: 20, paddingBottom: 34 },
+  outside: { flex: 1, minHeight: 60, backgroundColor: C.shade },
+  sheet: { backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 34 },
 });

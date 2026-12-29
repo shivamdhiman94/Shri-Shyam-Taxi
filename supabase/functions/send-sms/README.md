@@ -2,10 +2,9 @@
 
 | Step | How |
 |---|---|
-| Daily login | Mobile number + password |
-| New account, forgotten password | OTP by SMS, then a new password |
+| Login and new account | Mobile number, then the OTP from the SMS. There is no password |
 
-Supabase Auth keeps the passwords (bcrypt), makes and checks the OTPs, and runs the sessions. This
+Supabase Auth makes and checks the OTPs, and runs the sessions. This
 function only hands each OTP to MSG91.
 
 ## Limits
@@ -15,7 +14,7 @@ function only hands each OTP to MSG91.
 | OTP | 6 digits, 2 minutes, works once | `config.jsonc` |
 | New OTP for the same number | After 30 seconds, 5 an hour, 10 a day | `config.jsonc`, migration `20261228120000_login` |
 | OTPs for the whole project | 100 an hour | `config.jsonc` |
-| Wrong OTPs or passwords | Per internet address, not per account | `config.jsonc` |
+| Wrong OTPs | Per internet address, not per account | `config.jsonc` |
 | Access token | 1 hour, then renewed with a refresh token that works once | `config.jsonc` |
 | Remembered login | Forgotten after 30 days without use | `mobile/src/auth/sessionStorage.ts` |
 

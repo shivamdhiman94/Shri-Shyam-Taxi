@@ -23,7 +23,7 @@ import { useBack } from '../components/useBack';
 import { dayText, timeText, toIndianTime } from '../data/bookingRules';
 import { useEvery } from '../data/useLoad';
 import { C, F } from '../theme/colors';
-import { styles } from '../theme/styles';
+import { EDGE, styles } from '../theme/styles';
 import type { Account, Chat, Message } from '../types';
 
 type Props = { account: Account; chatId: string; onBack: () => void };
@@ -169,7 +169,7 @@ export function ConversationScreen({ account, chatId, onBack }: Props) {
   const dayOf = (at: Date) => toIndianTime(at).date;
 
   return (
-    <View style={{ flex: 1, paddingHorizontal: 18 }}>
+    <View style={{ flex: 1, paddingHorizontal: EDGE }}>
       <Header title={chat?.title ?? 'Chat'} onBack={onBack} />
       {chat && chat.booking !== null && <Text style={s.about}>Booking ID:{chat.booking}</Text>}
       {offline && !problem && <Text style={s.offline}>No connection. New messages appear when it is back.</Text>}
@@ -193,7 +193,7 @@ export function ConversationScreen({ account, chatId, onBack }: Props) {
           keyboardShouldPersistTaps="handled"
           onEndReached={() => void loadOlder()}
           onEndReachedThreshold={0.3}
-          ListFooterComponent={adding ? <ActivityIndicator color={C.orange} style={{ margin: 12 }} /> : null}
+          ListFooterComponent={adding ? <ActivityIndicator color={C.gold} style={{ margin: 12 }} /> : null}
           renderItem={({ item, index }) => {
             const at = 'message' in item ? item.message.at : item.waiting.draft.at;
             const before = bubbles[index + 1];
@@ -220,9 +220,9 @@ export function ConversationScreen({ account, chatId, onBack }: Props) {
                   {'waiting' in item && item.waiting.draft.picture && (
                     <Image source={{ uri: item.waiting.draft.picture.uri }} style={s.image} />
                   )}
-                  {body !== '' && <Text style={[s.message, own && { color: C.white }]}>{body}</Text>}
+                  {body !== '' && <Text style={[s.message, own && { color: C.ink }]}>{body}</Text>}
                   <View style={s.foot}>
-                    <Text style={[s.time, own && { color: C.white }]}>{timeText(toIndianTime(at).time)}</Text>
+                    <Text style={[s.time, own && { color: C.ink }]}>{timeText(toIndianTime(at).time)}</Text>
                     {own && 'message' in item && (
                       <View
                         accessible
@@ -231,11 +231,11 @@ export function ConversationScreen({ account, chatId, onBack }: Props) {
                         <Icon
                           name={chat?.readAt && chat.readAt >= at ? 'check-all' : 'check'}
                           size={15}
-                          color={C.white}
+                          color={C.ink}
                         />
                       </View>
                     )}
-                    {'waiting' in item && !failed && <Text style={[s.time, { color: C.white }]}>Sending...</Text>}
+                    {'waiting' in item && !failed && <Text style={[s.time, { color: C.ink }]}>Sending...</Text>}
                   </View>
                 </Bubble>
                 {'waiting' in item && failed && (
@@ -263,7 +263,7 @@ export function ConversationScreen({ account, chatId, onBack }: Props) {
                 hitSlop={12}
                 onPress={() => setPicture(null)}
               >
-                <Icon name="ion:close-circle" size={26} color={C.red} />
+                <Icon name="ion:close-circle" size={26} color={C.coral} />
               </Pressable>
             </View>
           )}
@@ -274,7 +274,7 @@ export function ConversationScreen({ account, chatId, onBack }: Props) {
               style={[styles.card, styles.round, s.send]}
               onPress={() => void attach()}
             >
-              <Icon name="image-outline" size={24} color={C.navy} />
+              <Icon name="image-outline" size={24} color={C.text} />
             </Pressable>
             <TextInput
               value={text}
@@ -289,10 +289,10 @@ export function ConversationScreen({ account, chatId, onBack }: Props) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Send"
-              style={[styles.round, s.send, { backgroundColor: C.plus }]}
+              style={[styles.round, s.send, { backgroundColor: C.gold }]}
               onPress={write}
             >
-              <Icon name="ion:send" size={20} color={C.white} />
+              <Icon name="ion:send" size={20} color={C.ink} />
             </Pressable>
           </View>
         </View>
@@ -325,18 +325,18 @@ function Bubble({ own, onRetry, children }: { own: boolean; onRetry?: () => void
 }
 
 const s = StyleSheet.create({
-  about: { fontFamily: F.medium, fontSize: 13, color: C.muted, textAlign: 'center', marginTop: -8, marginBottom: 6 },
-  offline: { fontFamily: F.medium, fontSize: 13, color: C.red, textAlign: 'center', marginBottom: 6 },
+  about: { fontFamily: F.medium, fontSize: 13, color: C.muted, marginBottom: 6, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.line },
+  offline: { fontFamily: F.medium, fontSize: 13, color: C.coral, textAlign: 'center', marginBottom: 6 },
   empty: { flex: 1, justifyContent: 'center' },
   day: { fontFamily: F.medium, fontSize: 12.5, color: C.muted, textAlign: 'center', marginTop: 14, marginBottom: 4 },
-  bubble: { alignSelf: 'flex-start', maxWidth: '86%', padding: 13, paddingBottom: 9, marginTop: 10 },
-  mine: { alignSelf: 'flex-end', backgroundColor: C.orange },
-  sender: { fontFamily: F.semi, fontSize: 12.5, color: C.orangeDark, marginBottom: 4 },
+  bubble: { alignSelf: 'flex-start', maxWidth: '86%', padding: 14, paddingHorizontal: 18, paddingBottom: 10, marginTop: 10, backgroundColor: C.raised },
+  mine: { alignSelf: 'flex-end', backgroundColor: C.gold },
+  sender: { fontFamily: F.semi, fontSize: 12.5, color: C.gold, marginBottom: 4 },
   message: { fontFamily: F.regular, fontSize: 15, color: C.text },
-  image: { width: 200, height: 200, borderRadius: 12, marginBottom: 6, backgroundColor: '#EFEAE8' },
+  image: { width: 200, height: 200, borderRadius: 12, marginBottom: 6, backgroundColor: C.raised },
   foot: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 5, marginTop: 4 },
   time: { fontFamily: F.regular, fontSize: 11.5, color: C.muted },
-  failed: { fontFamily: F.regular, fontSize: 12, color: C.red, textAlign: 'right', marginTop: 4 },
+  failed: { fontFamily: F.regular, fontSize: 12, color: C.coral, textAlign: 'right', marginTop: 4 },
   closed: { textAlign: 'center', paddingTop: 14 },
   preview: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 8 },
   small: { width: 72, height: 72, borderRadius: 12 },

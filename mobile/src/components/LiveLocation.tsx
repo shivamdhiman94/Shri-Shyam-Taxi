@@ -27,7 +27,7 @@ export function LiveLocation({ bookingId }: { bookingId: string }) {
   return (
     <View style={[styles.card, s.card]}>
       <View style={s.top}>
-        <Icon name="map-marker" size={28} color={old ? C.muted : C.orange} />
+        <Icon name="map-marker" size={28} color={old ? C.muted : C.gold} />
         <Text style={s.title}>Live Location</Text>
       </View>
       {!data && (
@@ -45,7 +45,7 @@ export function LiveLocation({ bookingId }: { bookingId: string }) {
             {data.accuracy !== null && `, about ${Math.max(1, Math.round(data.accuracy))} m exact`}
           </Text>
           {old && (
-            <Text style={[styles.muted, { marginTop: 4, color: C.red }]}>
+            <Text style={[styles.muted, { marginTop: 4, color: C.coral }]}>
               No newer position. The phone of the driver may have no signal.
             </Text>
           )}

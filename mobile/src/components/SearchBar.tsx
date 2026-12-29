@@ -19,7 +19,7 @@ export function SearchBar(p: Props) {
   return (
     <View style={s.row}>
       <View style={[styles.card, s.field]}>
-        <Icon name="ion:search-outline" size={23} color="#7A7E99" />
+        <Icon name="ion:search-outline" size={20} color={C.muted} />
         <TextInput
           value={value}
           onChangeText={onChangeText}
@@ -38,7 +38,7 @@ export function SearchBar(p: Props) {
         style={[styles.card, s.filter]}
         onPress={onFilter}
       >
-        <Icon name="tune" size={25} color={filtered ? C.orange : C.navy} />
+        <Icon name="tune" size={22} color={filtered ? C.gold : C.text} />
       </Pressable>
     </View>
   );
@@ -46,7 +46,7 @@ export function SearchBar(p: Props) {
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12 },
-  field: { flex: 1, height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, gap: 10 },
-  input: { flex: 1, minWidth: 0, height: '100%', padding: 0, fontFamily: F.regular, fontSize: 15.5, color: C.text },
-  filter: { width: 54, height: 52, alignItems: 'center', justifyContent: 'center' },
+  field: { flex: 1, height: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, gap: 10 },
+  input: { flex: 1, minWidth: 0, height: '100%', padding: 0, fontFamily: F.regular, fontSize: 14.5, color: C.text },
+  filter: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
 });

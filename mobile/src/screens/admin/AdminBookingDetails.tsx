@@ -144,7 +144,7 @@ export function AdminBookingDetails({ id, onChat, onBack }: Props) {
         <Line label="Mobile Number" value={toMobileNumber(booking.customerPhone ?? '')} />
         <View style={s.buttons}>
           {booking.customerPhone && (
-            <SmallButton title="Call" icon="phone" color={C.green} onPress={() => void call(booking.customerPhone!)} />
+            <SmallButton title="Call" icon="phone" color={C.teal} onPress={() => void call(booking.customerPhone!)} />
           )}
           <SmallButton
             title="Message"
@@ -206,13 +206,13 @@ export function AdminBookingDetails({ id, onChat, onBack }: Props) {
               />
             )}
             {status === 'assigned' && (
-              <SmallButton title="Take Back" color={C.navy} onPress={() => show('takeBack')} />
+              <SmallButton title="Take Back" color={C.raised} onPress={() => show('takeBack')} />
             )}
             {status === 'assigned' && booking.driver && (
-              <SmallButton title="Start Trip" color={C.green} onPress={() => step('start')} />
+              <SmallButton title="Start Trip" color={C.teal} onPress={() => step('start')} />
             )}
             {status === 'on_trip' && (
-              <SmallButton title="Complete Trip" color={C.green} onPress={() => step('complete')} />
+              <SmallButton title="Complete Trip" color={C.teal} onPress={() => step('complete')} />
             )}
           </View>
           {open === 'assign' && (
@@ -294,7 +294,7 @@ export function AdminBookingDetails({ id, onChat, onBack }: Props) {
 
       {canCancel && (
         <Pressable accessibilityRole="button" hitSlop={8} style={s.cancel} onPress={() => show('cancel')}>
-          <Text style={[styles.link, { color: C.red }]}>
+          <Text style={[styles.link, { color: C.coral }]}>
             {status === 'pending' ? 'Reject Booking' : 'Cancel Booking'}
           </Text>
         </Pressable>
@@ -313,7 +313,8 @@ export function AdminBookingDetails({ id, onChat, onBack }: Props) {
   );
 }
 
-const amountOf = (text: string) => (/^\d{1,7}(\.\d{1,2})?$/.test(text.trim()) ? Number(text) : 0);
+// Zero when it is not an amount.
+export const amountOf = (text: string) => (/^\d{1,7}(\.\d{1,2})?$/.test(text.trim()) ? Number(text) : 0);
 
 type FareProps = { title: string; old: number | null; busy: boolean; onSave: (amount: number) => void };
 function FareForm({ title, old, busy, onSave }: FareProps) {
@@ -459,7 +460,7 @@ const s = StyleSheet.create({
   label: { fontFamily: F.semi, fontSize: 14.5, color: C.text, marginTop: 16, marginBottom: 8 },
   section: { marginTop: 22, marginBottom: 10 },
   step: { paddingVertical: 8, gap: 3 },
-  line: { borderTopWidth: 1, borderTopColor: C.border },
+  line: { borderTopWidth: 1, borderTopColor: C.line },
   value: { fontFamily: F.semi, fontSize: 14.5, color: C.text },
   cancel: { alignSelf: 'center', marginTop: 20, padding: 8 },
 });

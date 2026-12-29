@@ -118,8 +118,8 @@ function Setting({ label, value, disabled, onChange }: SettingProps) {
         value={value}
         disabled={disabled}
         onValueChange={onChange}
-        trackColor={{ true: C.orange, false: '#C9C6CF' }}
-        thumbColor={C.white}
+        trackColor={{ true: C.gold, false: C.raised }}
+        thumbColor={C.text}
       />
     </View>
   );
@@ -132,5 +132,5 @@ const s = StyleSheet.create({
   notice: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, marginTop: 12 },
   title: { fontFamily: F.semi, fontSize: 15, color: C.text },
   time: { fontFamily: F.regular, fontSize: 12.5, color: C.muted, marginTop: 5 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#F40F0F' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.coral },
 });

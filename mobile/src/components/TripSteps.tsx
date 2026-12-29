@@ -3,7 +3,7 @@ import { momentText } from '../data/bookingRules';
 import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
 import type { BookingStatus, Progress } from '../types';
-import { Icon } from './Icon';
+import { RoadDot, RoadLine } from './RoadLine';
 
 type Props = { progress: Progress; status: BookingStatus; startedAt: Date | null };
 
@@ -17,28 +17,34 @@ export function TripSteps({ progress, status, startedAt }: Props) {
     { label: 'Trip started', at: startedAt, done: started },
   ];
   return (
-    <View style={{ marginTop: 8 }}>
-      {steps.map(({ label, at, done }) => (
-        <View
-          key={label}
-          style={s.row}
-          accessible
-          accessibilityLabel={`${label}: ${done ? (at ? momentText(at) : 'done') : 'not yet'}`}
-        >
-          <Icon
-            name={done ? 'ion:checkmark-circle' : 'ion:ellipse-outline'}
-            size={21}
-            color={done ? C.green : '#BDBCC4'}
-          />
-          <Text style={[s.label, !done && { color: C.muted }]}>{label}</Text>
-          {done && at && <Text style={[styles.muted, { fontSize: 13 }]}>{momentText(at)}</Text>}
-        </View>
-      ))}
+    <View style={{ marginTop: 14 }}>
+      {steps.map(({ label, at, done }, i) => {
+        const color = done ? C.gold : C.off;
+        const last = i === steps.length - 1;
+        return (
+          <View
+            key={label}
+            style={[s.row, !last && { minHeight: 58 }]}
+            accessible
+            accessibilityLabel={`${label}: ${done ? (at ? momentText(at) : 'done') : 'not yet'}`}
+          >
+            <View style={s.road}>
+              <RoadDot color={color} full={done} />
+              {!last && <RoadLine color={color} />}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.label, !done && { fontFamily: F.medium, color: C.muted }]}>{label}</Text>
+              {done && at && <Text style={styles.muted}>{momentText(at)}</Text>}
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 8 },
-  label: { flexGrow: 1, fontFamily: F.medium, fontSize: 14.5, color: C.text },
+  row: { flexDirection: 'row', gap: 16 },
+  road: { alignItems: 'center', paddingTop: 4 },
+  label: { fontFamily: F.semi, fontSize: 15.5, lineHeight: 22, color: C.text },
 });

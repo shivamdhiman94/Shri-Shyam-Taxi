@@ -71,7 +71,7 @@ export function VehiclesScreen({ supplierId, onBack }: { supplierId?: string; on
               <Text style={s.name}>{car.registration}</Text>
               <Text style={styles.muted}>{[vehicleName(car.vehicle), car.model].filter(Boolean).join(' • ')}</Text>
               {!supplierId && car.supplier && <Text style={styles.muted}>{car.supplier}</Text>}
-              <Text style={[styles.muted, { color: car.active ? C.greenDeep : C.red }]}>
+              <Text style={[styles.muted, { color: car.active ? C.teal : C.coral }]}>
                 {car.active ? 'Active' : 'Not active'}
               </Text>
             </View>
@@ -80,7 +80,7 @@ export function VehiclesScreen({ supplierId, onBack }: { supplierId?: string; on
             <SmallButton title="Edit" icon="pencil" onPress={() => setEditing(car)} />
             <SmallButton
               title={car.active ? 'Deactivate' : 'Activate'}
-              color={car.active ? C.red : C.green}
+              color={car.active ? C.coral : C.teal}
               onPress={() => !busy && setActive(car)}
             />
           </View>

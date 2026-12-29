@@ -1,6 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, F } from '../theme/colors';
-import { shadow } from '../theme/styles';
 
 type Props<T extends string> = { options: readonly T[]; value: T; onChange: (value: T) => void };
 
@@ -27,15 +26,15 @@ export function Segment<T extends string>({ options, value, onChange }: Props<T>
 const s = StyleSheet.create({
   track: {
     flexDirection: 'row',
-    height: 52,
-    borderRadius: 20,
-    backgroundColor: C.card,
+    height: 50,
+    padding: 4,
+    borderRadius: 25,
+    backgroundColor: C.surface,
     marginTop: 6,
     marginBottom: 16,
-    ...shadow,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 20, paddingHorizontal: 8 },
-  active: { backgroundColor: C.orange },
-  text: { fontFamily: F.semi, fontSize: 15.5, color: C.text },
-  activeText: { color: C.white },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 21, paddingHorizontal: 8 },
+  active: { backgroundColor: C.gold },
+  text: { fontFamily: F.semi, fontSize: 14, color: C.muted },
+  activeText: { color: C.ink },
 });

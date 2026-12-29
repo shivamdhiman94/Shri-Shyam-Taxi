@@ -8,28 +8,29 @@
 | On the real Supabase project | The database with all 8 migrations, tested there, and the OTP times below |
 | Off on the real project | Phone sign-in and the SMS hook. Email sign-in is off too, and stays off. No function is deployed and no MSG91 key is stored |
 | Not tested against real services | Real SMS delivery, login and MFA on the project, the app's login on a phone |
-| Not built | The app's screens for the authenticator code |
 
 What is left to do: [Remaining steps](#remaining-steps). This is how people will sign in:
 
 | Situation | What the person does |
 |---|---|
-| New account | Mobile number, OTP by SMS, then chooses a password |
-| Forgotten password | The same, with a new password |
-| Daily login | Mobile number and password, no SMS |
-| Admin | The same as everyone, plus a code from an authenticator app (this screen is not built yet) |
+| New account | Mobile number, then the OTP from the SMS. The account is made with it |
+| Login | Exactly the same. There is no password |
+| Admin | The same as everyone, plus a code from an authenticator app when the admin panel opens |
+
+With "Remember Me" a person stays signed in, so an SMS is needed only after a logout, on a new phone, or after 30 days
+without use.
 
 ## Who does what
 
 | Part | What it does |
 |---|---|
 | App (`mobile/src/auth/`) | Asks for an OTP, sends back what the person typed, keeps the session. It never talks to MSG91 |
-| Supabase Auth | Makes the OTP, checks it, keeps the password as a bcrypt hash, starts and ends sessions |
+| Supabase Auth | Makes the OTP, checks it, starts and ends sessions |
 | Server function `send-sms` (`supabase/functions/`) | Hands each OTP from Supabase Auth to MSG91 |
 | MSG91 | Delivers the SMS with the DLT-approved template. It does not decide whether an OTP is right |
 | Database (migration `20261228120000_login`) | Limits messages per number and creates the profile once a number is verified |
 
-## New account, step by step
+## Login, step by step
 
 | | From, to | What is sent | What is checked |
 |---|---|---|---|
@@ -42,15 +43,17 @@ What is left to do: [Remaining steps](#remaining-steps). This is how people will
 | 7 | App to Supabase Auth | `verifyOtp({ phone, token, type: 'sms' })`, which is `POST /auth/v1/verify` | The OTP is right, at most 2 minutes old and not used before |
 | 8 | Supabase Auth to the database | Marks the number as verified. The database then removes any password set before this moment, and creates the profile and customer record | |
 | 9 | Supabase Auth to the app | An access token (1 hour) and a refresh token (works once) | The app asks for `my_role`. A blocked account has none and is signed out |
-| 10 | App to Supabase Auth | `updateUser({ password })`, which is `PUT /auth/v1/user` | At least 8 characters with a letter and a number. This signs out all other phones |
 
-Until step 10 is done, the session is only in memory. With "Remember Me" it then goes into the phone's secure
+Until step 9 is done, the session is only in memory. If the internet is lost in between, the next try goes on with the
+OTP that was already accepted. With "Remember Me" it then goes into the phone's secure
 storage (Keychain or Keystore), and is forgotten after 30 days without use.
 
 Some details matter when changing this:
 
-- **Step 8 removes old passwords on purpose.** Anyone can start a sign-up with someone else's number and a
-  password of their own. That password must not start working when the real owner verifies the number.
+- **Step 8 removes old passwords on purpose.** The app has no password, but Supabase Auth still accepts one from
+  someone who calls it directly. Anyone can start a sign-up that way with someone else's number. That password must not
+  start working when the real owner verifies the number.
+- **A new and a known number get the same answer in step 1**, so nobody learns from the app who has an account.
 - **Supabase Auth stores the OTP only as a hash**, and only after `send-sms` reported success. After a failed
   message, the person can try again at once.
 - **Supabase Auth waits 5 seconds in total.** So `send-sms` waits at most 1.5 seconds for step 4 and 3 seconds
@@ -58,18 +61,6 @@ Some details matter when changing this:
 - **`send-sms` reports a refusal as HTTP 200 with the error inside.** Supabase Auth turns every other status into
   a plain error 500. MSG91 also reports errors with HTTP 200, which is why step 5 reads the answer.
 - **The OTP is never written to a log.**
-
-## Forgotten password
-
-The same steps, with `shouldCreateUser: false` in step 1. If the number has no account, no SMS is sent. The app
-shows the same screen either way ("If +91 … has an account, we sent it an OTP"), so it does not reveal who has an
-account.
-
-## Daily login
-
-`signInWithPassword({ phone, password })`, which is `POST /auth/v1/token?grant_type=password`. A wrong password and
-an unknown number get the same answer. When the access token runs out after 1 hour, the app swaps the refresh token
-for a new pair. If an old refresh token is used again, that login ends.
 
 ## Admins
 
@@ -88,12 +79,13 @@ See [Make someone an admin](../supabase/README.md#make-someone-an-admin) and the
 | Messages to one number | 5 an hour, 10 a day | The same | Login migration |
 | Messages for the whole project | 100 an hour | **Still 30 an hour** | `supabase/config.jsonc` |
 | Asking for OTPs, and checking OTPs | For each: 30 in 5 minutes per internet address | The same | `supabase/config.jsonc` |
-| Password logins | 150 in 5 minutes per internet address, at most 30 at once | The same | `supabase/config.jsonc` |
 
-The project also does not ask for a letter and a number in a password yet. Only the app does. The full list of its
-settings is in the [security review](SECURITY-REVIEW.md#real-project-auth-settings).
+**Every login now needs an SMS.** Before the launch, raise the limit for the whole project to fit the number of logins.
+Phones on one mobile network can also share an internet address, and then share the limits per address.
 
-Supabase Auth has no limit per account for wrong OTPs or wrong passwords. What that means is in the
+The full list of the project's settings is in the [security review](SECURITY-REVIEW.md#real-project-auth-settings).
+
+Supabase Auth has no limit per account for wrong OTPs. What that means is in the
 [security review](SECURITY-REVIEW.md#remaining-risks).
 
 ## Where each key is kept
@@ -116,7 +108,6 @@ None of the secrets is in Git or in the app. None is stored on the Supabase proj
 | Another OTP within 30 seconds, or a limit was reached | 429 | Too many attempts. Please wait a few minutes and try again. |
 | MSG91 refused or did not answer | 500 | Something went wrong. Please try again. |
 | The OTP is wrong, too old or used | 403 `otp_expired` | This OTP is wrong or has expired. |
-| The number or password is wrong | 400 `invalid_credentials` | The mobile number or password is not correct. |
 | The account is blocked | A login without a role | This account is blocked. Please contact support. |
 
 The function's log in the Supabase dashboard shows MSG91's own message, without the OTP. Common MSG91 codes:
@@ -299,7 +290,7 @@ Lines 1 to 7 send 3 SMS to the owner's number. The limit is 5 an hour.
 
 ### 6. Login in the app, on a phone
 
-The code for sign-up, login and password reset is in `mobile/src/auth/` and `mobile/src/screens/`. The APK from Phase 1
+The code for the login is in `mobile/src/auth/` and `mobile/src/screens/`. The APK from Phase 1
 does not contain it.
 
 1. Fill in `mobile/.env` as described in `mobile/.env.example`, and try the app with Expo Go
@@ -320,12 +311,12 @@ does not contain it.
 
    | Do this | Expected |
    |---|---|
-   | Create an account with a new number | OTP by SMS, then a password, then the home screen |
-   | Choose a password without a number | Refused |
+   | Log in with a new number | OTP by SMS, then the home screen |
+   | Enter a wrong OTP | Refused, and the right one still works |
    | Close and open the app, with and without "Remember Me" | Signed in with it, signed out without it |
-   | Log out, then log in | Only the password is needed, no SMS |
+   | Log out, then log in | A new OTP by SMS |
+   | "Change number" | Back to the number, without a new SMS for the same number within 30 seconds |
    | Press "Resend OTP" | Possible after 30 seconds |
-   | Use "Forgot Password" while signed in on a second phone | The new password works. The second phone is signed out within an hour |
    | Turn off the internet and log in | A clear message, no crash |
    | Use the keyboard, the back button and OTP autofill, on a small and a large phone | Every field stays visible and works |
 
@@ -342,9 +333,7 @@ The app has no code for the second step yet. The calls are in `@supabase/supabas
    the admin list, so it cannot depend on the role `admin`.
 2. **Ask for the code after login**, when `my_role` says `admin` and `mfa.getAuthenticatorAssuranceLevel()` says `aal1`.
    `mfa.listFactors()` gives the `factorId`. After the right code the token says `aal2`, and admin rights start.
-3. **Ask for the code in "Forgot Password"**, before the new password. Supabase refuses it otherwise
-   (`insufficient_aal`).
-4. **Test it**, first locally, then on the project with the first admin:
+3. **Test it**, first locally, then on the project with the first admin:
    [Make someone an admin](../supabase/README.md#make-someone-an-admin). Also try a wrong code, a new phone and removing
    the admin.
 

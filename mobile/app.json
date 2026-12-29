@@ -4,9 +4,9 @@
     "slug": "shri-shyam-taxi",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "splash": {
-      "backgroundColor": "#F7F6F4"
+      "backgroundColor": "#0B1413"
     },
     "android": {
       "package": "in.shrishyam.taxi",
@@ -37,7 +37,7 @@
       [
         "expo-notifications",
         {
-          "color": "#FE9401",
+          "color": "#F4B740",
           "defaultChannel": "bookings"
         }
       ],

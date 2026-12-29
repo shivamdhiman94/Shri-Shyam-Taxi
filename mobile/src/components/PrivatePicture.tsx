@@ -37,7 +37,7 @@ export function PrivatePicture({ folder, path, label, style, whole = false }: Pr
   }
   return (
     <View style={[style, { alignItems: 'center', justifyContent: 'center' }]}>
-      {failed ? <Icon name="image-off-outline" color={C.muted} /> : <ActivityIndicator color={C.orange} />}
+      {failed ? <Icon name="image-off-outline" color={C.muted} /> : <ActivityIndicator color={C.gold} />}
     </View>
   );
 }
