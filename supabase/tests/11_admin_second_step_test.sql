@@ -29,7 +29,9 @@ $$;
 create function tests.is_admin(p_person text) returns boolean
 language sql as $$
   select tests.is_admin_with(
-    jsonb_build_object('sub', tests.id(p_person), 'role', 'authenticated', 'aal', 'aal2')
+    jsonb_build_object(
+      'sub', tests.id(p_person), 'role', 'authenticated', 'aal', 'aal2', 'amr', tests.codes(interval '1 minute')
+    )
   );
 $$;
 
@@ -45,7 +47,11 @@ from (values
   ('the second step only in the account details',
     '{"aal": "aal1", "user_metadata": {"aal": "aal2"}, "app_metadata": {"aal": "aal2"}}'),
   ('the second step only in the list of sign-in methods',
-    '{"aal": "aal1", "amr": [{"method": "totp", "timestamp": 1}]}')
+    '{"aal": "aal1", "amr": [{"method": "totp", "timestamp": 1}]}'),
+  ('the second step but no code', '{"aal": "aal2"}'),
+  ('the second step and a list without a code', '{"aal": "aal2", "amr": [{"method": "password", "timestamp": 9999999999}]}'),
+  ('the second step and a damaged list', '{"aal": "aal2", "amr": "totp"}'),
+  ('a code from 13 hours ago', jsonb_build_object('aal', 'aal2', 'amr', tests.codes(interval '13 hours'))::text)
 ) as tokens (what, token);
 
 select bag_eq(
@@ -55,8 +61,8 @@ select bag_eq(
     union all
     select policyname from pg_policies where concat(qual, with_check) ~ 'admins'
   $$,
-  $$ values ('is_admin'), ('my_role') $$,
-  'only is_admin() decides, and my_role() tells the app which screens to show; nothing else reads the admin list'
+  $$ values ('is_admin'), ('my_role'), ('admin_dashboard'), ('notify_admins'), ('notify_message') $$,
+  'only is_admin() decides. The others show the right screens, count customers and find who gets a notification'
 );
 
 -- Getting on the admin list -------------------------------------------------------------------------

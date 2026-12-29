@@ -227,6 +227,7 @@ rollback to crew;
 -- Driving ----------------------------------------------------------------------------------------
 
 savepoint driving;
+select tests.arrive('a_assigned');
 select tests.login('driver_one');
 select throws_ok(
   $$ select public.complete_trip(tests.id('a_assigned')) $$,

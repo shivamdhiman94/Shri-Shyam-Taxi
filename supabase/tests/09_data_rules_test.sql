@@ -18,6 +18,9 @@ exception when integrity_constraint_violation then
 end;
 $$;
 
+insert into public.trip_locations (booking_id, driver_id, latitude, longitude, recorded_at)
+values (tests.id('a_assigned'), tests.id('drv_one'), 27.18, 78.01, now());
+
 create temporary table wrong_data (rule text, table_name text, change text);
 insert into wrong_data values
   ('profiles_phone_format', 'profiles', $$phone = '9876543210'$$),
@@ -77,9 +80,21 @@ insert into wrong_data values
   ('notifications_body_length', 'notifications', $$body = repeat('x', 501)$$),
   ('push_tokens_token_length', 'push_tokens', $$token = 'short'$$),
   ('push_tokens_token_length', 'push_tokens', $$token = repeat('x', 301)$$),
-  ('conversations_booking_or_support', 'conversations', $$booking_id = null, support_user_id = null$$),
-  ('conversations_booking_or_support', 'conversations',
+  ('conversations_sides', 'conversations', $$booking_id = null, support_user_id = null$$),
+  ('conversations_sides', 'conversations',
     $$booking_id = tests.id('b_confirmed'), support_user_id = tests.id('customer_a')$$),
+  ('conversations_sides', 'conversations', $$kind = 'customer_supplier'$$),
+  ('drivers_photo_folder', 'drivers', $$photo_path = 'other/photo.jpg'$$),
+  ('booking_assignments_steps_in_order', 'booking_assignments', $$arriving_at = now()$$),
+  ('booking_assignments_steps_in_order', 'booking_assignments', $$accepted_at = now(), arrived_at = now()$$),
+  ('booking_assignments_steps_need_driver', 'booking_assignments', $$driver_id = null, accepted_at = now()$$),
+  ('trip_locations_latitude_range', 'trip_locations', $$latitude = 91$$),
+  ('trip_locations_latitude_range', 'trip_locations', $$latitude = 'NaN'$$),
+  ('trip_locations_longitude_range', 'trip_locations', $$longitude = -181$$),
+  ('trip_locations_accuracy_range', 'trip_locations', $$accuracy_meters = -1$$),
+  ('notifications_kind', 'notifications', $$kind = 'other'$$),
+  ('messages_image_folder', 'messages', $$image_path = 'other/photo.jpg'$$),
+  ('messages_body_length', 'messages', $$body = ''$$),
   ('messages_body_length', 'messages', $$body = '   '$$),
   ('messages_body_length', 'messages', $$body = repeat('x', 2001)$$);
 
@@ -154,15 +169,17 @@ select bag_eq(
     values
       ('profiles', 'phone, full_name'),
       ('customers', 'city'),
-      ('drivers', 'profile_id, license_number, license_expires_on'),
+      ('drivers', 'profile_id, license_number, license_expires_on, usual_vehicle_id, photo_path'),
       ('vehicles', 'model'),
       ('bookings', 'return_at, notes, fare_amount, status_note'),
-      ('booking_assignments', 'driver_id, vehicle_id, assigned_by, ended_at'),
+      ('booking_assignments', 'driver_id, vehicle_id, assigned_by, ended_at, accepted_at, arriving_at, arrived_at'),
       ('booking_status_history', 'fare_amount, note, changed_by'),
       ('payments', 'upi_reference, note, recorded_by'),
-      ('notifications', 'booking_id, read_at'),
-      ('conversations', 'booking_id, support_user_id'),
-      ('messages', 'sender_id')
+      ('notifications', 'booking_id, read_at, conversation_id, event_key'),
+      ('conversations', 'booking_id, support_user_id, supplier_id, driver_id'),
+      ('messages', 'sender_id, image_path'),
+      ('admin_activity', 'actor_id, previous, current'),
+      ('trip_locations', 'accuracy_meters')
   $$,
   'only the listed details may be left empty'
 );

@@ -89,3 +89,50 @@ create function auth.jwt() returns jsonb language sql stable as $$
     nullif(current_setting('request.jwt.claims', true), '')
   )::jsonb
 $$;
+
+-- A stand-in for the scheduler (pg_cron), which this server does not have. It keeps the jobs but never runs them.
+create schema cron;
+create table cron.job (
+  jobid bigint generated always as identity primary key,
+  schedule text not null,
+  command text not null,
+  username text not null default current_user,
+  active boolean not null default true,
+  jobname text,
+  unique (jobname, username)
+);
+create table cron.job_run_details (jobid bigint, status text, return_message text, end_time timestamptz);
+create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
+  insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
+  on conflict (jobname, username) do update set schedule = excluded.schedule, command = excluded.command
+  returning jobid
+$$;
+create function cron.unschedule(job_id bigint) returns boolean language plpgsql as $$
+begin
+  delete from cron.job where jobid = job_id;
+  if not found then raise 'could not find valid entry for job ''%''', job_id; end if;
+  return true;
+end;
+$$;
+grant usage on schema cron to postgres;
+grant all on all tables in schema cron to postgres;
+
+-- A stand-in for the file storage and for live updates. Only what the migrations and access rules touch.
+create schema storage;
+create table storage.buckets (
+  id text primary key, name text not null unique, public boolean default false, file_size_limit bigint,
+  allowed_mime_types text[]
+);
+create table storage.objects (
+  id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text,
+  owner_id text, metadata jsonb, created_at timestamptz default now(), unique (bucket_id, name)
+);
+alter table storage.objects enable row level security;
+alter table storage.objects owner to postgres;
+alter table storage.buckets owner to postgres;
+alter schema storage owner to postgres;
+grant usage on schema storage to anon, authenticated, service_role;
+grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
+
+create publication supabase_realtime;
+alter publication supabase_realtime owner to postgres;

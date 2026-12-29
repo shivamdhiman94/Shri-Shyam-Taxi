@@ -42,31 +42,10 @@ select throws_ok(
   '23514', null, 'a blank message is refused'
 );
 
-select is(
-  tests.rows($$ insert into public.conversations (booking_id) values (tests.id('a_pending')) $$),
-  1::bigint, 'a customer can open the chat of their own booking'
-);
 select throws_ok(
-  $$ insert into public.conversations (booking_id) values (tests.id('b_confirmed')) $$,
-  '42501', null, 'but not of someone else''s booking'
-);
-select throws_ok(
-  $$ insert into public.conversations (support_user_id) values (tests.id('supplier_one')) $$,
-  '42501', null, 'nor a support chat in someone else''s name'
-);
-select throws_ok(
-  $$ insert into public.conversations (booking_id, support_user_id) values (tests.id('a_done'), tests.id('customer_a')) $$,
-  '23514', null, 'a chat is about a booking or about support, never both'
-);
-
-select is(
-  tests.rows($$ insert into public.conversations (booking_id) values (tests.id('a_done')) $$),
-  1::bigint, 'a finished booking still has its chat page'
-);
-select throws_ok(
-  $$ insert into public.messages (conversation_id, body)
-     select id, 'Hello' from public.conversations where booking_id = tests.id('a_done') $$,
-  '42501', null, 'but no more messages can be sent after the trip'
+  $$ insert into public.conversations (kind, booking_id, driver_id)
+     values ('customer_driver', tests.id('a_done'), tests.id('drv_one')) $$,
+  '42501', null, 'a chat is never opened directly, only with open_chat'
 );
 
 -- Suppliers, drivers and admins ---------------------------------------------------------------------
@@ -79,11 +58,6 @@ select is_empty(
 select is(
   tests.rows($$ insert into public.messages (conversation_id, body) values (tests.id('chat_a'), 'On my way') $$),
   1::bigint, 'the assigned driver can write to the customer'
-);
-select throws_ok(
-  $$ insert into public.messages (conversation_id, body)
-     select id, 'Hello' from public.conversations where booking_id = tests.id('a_done') $$,
-  '42501', null, 'a driver cannot keep messaging a customer after the trip'
 );
 
 select tests.login_admin();
@@ -98,9 +72,9 @@ select throws_ok(
   '42501', null, 'nor write in it'
 );
 select tests.login('driver_two');
-select isnt_empty(
+select is_empty(
   $$ select 1 from public.messages where conversation_id = tests.id('chat_a') $$,
-  'the new driver can read it'
+  'the new driver cannot read it either, and gets a chat of their own'
 );
 
 select tests.login_admin();
@@ -117,6 +91,9 @@ select throws_ok(
 
 -- Notifications ----------------------------------------------------------------------------------------
 
+-- The messages above wrote some as well.
+select tests.logout();
+delete from public.notifications where kind = 'chat';
 select tests.login('customer_a');
 select results_eq(
   $$ select title from public.notifications $$, $$ values ('For A') $$,

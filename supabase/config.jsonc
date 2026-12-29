@@ -59,6 +59,10 @@
     "send-sms": {
       // Supabase Auth calls it before anyone is signed in. It checks a signature instead.
       "verify_jwt": false
+    },
+    "send-push": {
+      // The database calls it, not a person. It checks a secret of its own instead.
+      "verify_jwt": false
     }
   }
 }

@@ -87,6 +87,9 @@ select results_eq(
 
 -- Round trips -------------------------------------------------------------------------------------------
 
+-- The limit on open bookings has its own tests, in file 13. Customer A has too many here for another one.
+alter table public.bookings disable trigger limit_open_bookings;
+
 -- Runs a change as someone. Returns "saved", or the name of the rule that refused it.
 create function tests.outcome(p_writer text, p_sql text) returns text
 language plpgsql as $$

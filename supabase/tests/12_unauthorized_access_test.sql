@@ -33,6 +33,10 @@ insert into targets values
   ('public.payments', $$booking_id = tests.id('a_assigned')$$),
   ('public.notifications', $$recipient_id in (tests.id('customer_a'), tests.id('supplier_one'))$$),
   ('public.push_tokens', $$profile_id = tests.id('customer_a')$$),
+  ('public.admin_activity', 'true'),
+  ('public.trip_locations', $$booking_id = tests.id('a_on_trip')$$),
+  ('public.conversation_reads', $$conversation_id = tests.id('chat_a')$$),
+  ('public.notification_settings', $$profile_id = tests.id('customer_a')$$),
   ('public.conversations', $$id in (tests.id('chat_a'), tests.id('support_a'))$$),
   ('public.messages', $$id in (tests.id('msg_a'), tests.id('msg_support_a'))$$);
 insert into targets
@@ -66,20 +70,31 @@ union all values
   ('public.payments', $$(booking_id, amount, method) values (tests.id('a_assigned'), 3000, 'cash')$$),
   ('public.notifications', $$(recipient_id, title, body) values (tests.id('customer_a'), 'Forged', 'Forged')$$),
   ('public.push_tokens', $$(token, profile_id, platform) values ('test-token-forged', tests.id('customer_a'), 'android')$$),
-  ('public.conversations', $$(booking_id) values (tests.id('a_pending'))$$),
-  ('public.conversations', $$(support_user_id) values (tests.id('customer_a'))$$),
+  ('public.admin_activity', $$(action, record_type, record_key) values ('forged', 'forged', 'forged')$$),
+  ('public.trip_locations', $$(booking_id, driver_id, latitude, longitude, recorded_at)
+    values (tests.id('a_assigned'), tests.id('drv_one'), 1, 1, now())$$),
+  ('public.conversation_reads', $$(conversation_id, profile_id) values (tests.id('support_a'), tests.id('customer_a'))$$),
+  ('public.notification_settings', $$(profile_id, chat) values (tests.id('supplier_one'), false)$$),
+  ('public.conversations', $$(kind, booking_id, supplier_id)
+    values ('customer_supplier', tests.id('a_assigned'), tests.id('supplier_one'))$$),
+  ('public.conversations', $$(kind, support_user_id) values ('support', tests.id('customer_a'))$$),
   ('public.messages', $$(conversation_id, body) values (tests.id('chat_a'), 'Forged')$$),
   ('public.messages', $$(conversation_id, body) values (tests.id('support_a'), 'Forged')$$),
   ('public.messages', $$(conversation_id, sender_id, body) values (tests.id('support_b'), tests.id('customer_a'), 'Forged')$$);
 
 -- A trip of customer A that is in progress, and an account for supplier one's spare driver.
-select tests.add_booking('a_on_trip', 'customer_a');
+select tests.add_booking('a_on_trip', 'customer_a', 4);
 select tests.login_admin();
 select public.confirm_booking(tests.id('a_on_trip'), 1000);
 select public.assign_booking(tests.id('a_on_trip'), tests.id('supplier_one'), tests.id('drv_one'), tests.id('car_one'));
 select public.start_trip(tests.id('a_on_trip'));
 select tests.logout();
 insert into auth.users (id, phone, phone_confirmed_at) values (tests.id('driver_spare'), '911000000023', now());
+insert into public.trip_locations (booking_id, driver_id, latitude, longitude, recorded_at)
+values (tests.id('a_on_trip'), tests.id('drv_one'), 27.18, 78.01, now());
+insert into public.conversation_reads (conversation_id, profile_id)
+values (tests.id('chat_a'), tests.id('customer_a'));
+insert into public.notification_settings (profile_id) values (tests.id('customer_a'));
 
 create temporary table attempts (target text, attempt text, sql text);
 insert into attempts
@@ -105,6 +120,20 @@ select 'actions', attempt, sql from (values
   ('cancel a pending booking', $$select public.cancel_booking(tests.id('a_pending'))$$),
   ('cancel an assigned booking', $$select public.cancel_booking(tests.id('a_assigned'))$$),
   ('read phone numbers', $$select * from public.trip_details(tests.id('a_assigned'))$$),
+  ('change the fare', $$select public.set_fare(tests.id('a_assigned'), 1, 4000)$$),
+  ('move the trip along', $$select public.advance_trip(tests.id('a_assigned'), 'accepted')$$),
+  ('see the steps', $$select * from public.trip_progress(tests.id('a_assigned'))$$),
+  ('see free drivers', $$select * from public.crew_for(tests.id('a_assigned'), tests.id('supplier_one'))$$),
+  ('list all bookings', $$select * from public.admin_bookings()$$),
+  ('see the admin numbers', $$select public.admin_dashboard()$$),
+  ('see a report', $$select public.admin_report(current_date, current_date)$$),
+  ('export bookings', $$select * from public.export_bookings(current_date, current_date)$$),
+  ('open the chat with the supplier', $$select public.open_chat('customer_supplier', tests.id('a_assigned'))$$),
+  ('open the chat with the driver', $$select public.open_chat('customer_driver', tests.id('a_assigned'))$$),
+  ('open someone else''s support chat', $$select public.open_chat('support', person_id => tests.id('customer_a'))$$),
+  ('open the chat of another supplier', $$select public.open_chat('supplier_driver', person_id => tests.id('drv_one'))$$),
+  ('mark a chat as read', $$select public.mark_chat_read(tests.id('chat_a'))$$),
+  ('see a chat', $$select * from public.my_chats(conversation_id => tests.id('chat_a'))$$),
   ('accept someone else''s invite', $$select public.accept_driver_invite(tests.id('drv_spare'))$$)
 ) as actions (attempt, sql);
 
@@ -177,7 +206,8 @@ select bag_eq(
   $$
     values ('public.profiles'), ('public.customers'), ('public.vehicle_types'), ('public.bookings'),
       ('public.booking_status_history'), ('public.payments'), ('public.notifications'),
-      ('public.push_tokens'), ('public.conversations'), ('public.messages')
+      ('public.push_tokens'), ('public.conversations'), ('public.messages'),
+      ('public.trip_locations'), ('public.conversation_reads'), ('public.notification_settings')
   $$,
   'customer A can read their own records in these tables'
 );
@@ -186,7 +216,7 @@ select bag_eq(
   $$
     values ('public.suppliers'), ('public.drivers'), ('public.vehicles'), ('public.booking_assignments'),
       ('public.vehicle_types'), ('public.bookings'), ('public.booking_status_history'),
-      ('public.notifications'), ('public.conversations'), ('public.messages')
+      ('public.notifications')
   $$,
   'supplier one can in these, so between them every table is shown to be readable by the right person'
 );
@@ -198,8 +228,10 @@ select is(
 );
 select is(
   tests.breaches('actions', 'admin', 'aal2'),
-  'cancel a pending booking, cancel an assigned booking, change the driver, complete, confirm, '
-    'read phone numbers, start, take back, take over',
+  'cancel a pending booking, cancel an assigned booking, change the driver, change the fare, complete, confirm, '
+    'export bookings, list all bookings, move the trip along, open someone else''s support chat, '
+    'read phone numbers, see a report, see free drivers, see the admin numbers, see the steps, start, take back, '
+    'take over',
   'an admin who passed the second step can do all of these actions'
 );
 select is(

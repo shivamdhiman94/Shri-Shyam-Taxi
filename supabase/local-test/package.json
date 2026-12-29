@@ -4,7 +4,9 @@
   "type": "module",
   "description": "Runs the Supabase migrations and security tests on a temporary PostgreSQL server on this computer.",
   "scripts": {
-    "test": "node run.mjs"
+    "test": "node run.mjs",
+    "test:protection": "node booking-protection.mjs",
+    "test:steps": "node steps-3-7.mjs"
   },
   "engines": {
     "node": ">=20"

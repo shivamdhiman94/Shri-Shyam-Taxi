@@ -1,0 +1,22 @@
+{
+  "name": "shri-shyam-taxi-test-project",
+  "private": true,
+  "type": "module",
+  "description": "Tests on a second Supabase project that holds only made-up data.",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "test": "node database.mjs && node roles.mjs && node app-login.mjs && node app-work.mjs",
+    "test:database": "node database.mjs",
+    "test:roles": "node roles.mjs",
+    "test:app": "node app-login.mjs",
+    "test:work": "node app-work.mjs",
+    "test:scheduler": "node app-login.mjs scheduler",
+    "phone": "node phone-test.mjs"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "devDependencies": {
+    "supabase": "3.8.0"
+  }
+}

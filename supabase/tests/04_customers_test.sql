@@ -199,10 +199,11 @@ select results_eq(
   'the history shows who cancelled and why'
 );
 select lives_ok(
-  $$ select public.cancel_booking(tests.id('a_assigned')) $$,
+  $$ select public.cancel_booking(tests.id('a_assigned'), 'Plans changed') $$,
   'a customer can still cancel after a driver is assigned'
 );
 
+select tests.arrive('b_assigned');
 select tests.login('driver_two');
 select public.start_trip(tests.id('b_assigned'));
 select tests.login('customer_b');
