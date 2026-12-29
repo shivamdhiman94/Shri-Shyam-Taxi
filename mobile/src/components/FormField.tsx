@@ -1,0 +1,32 @@
+import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { C, F } from '../theme/colors';
+import { styles } from '../theme/styles';
+import { Icon } from './Icon';
+
+type Props = TextInputProps & { label: string; locked?: boolean };
+
+// A label with a line to type in. A locked field shows a value that cannot be changed.
+export function FormField({ label, locked = false, ...props }: Props) {
+  return (
+    <View style={{ marginTop: 16 }}>
+      <Text style={s.label}>{label}</Text>
+      <View style={[styles.card, s.box]}>
+        <TextInput
+          accessibilityLabel={label}
+          accessibilityState={{ disabled: locked }}
+          editable={!locked}
+          placeholderTextColor={C.muted}
+          style={[s.input, locked && { color: C.muted }]}
+          {...props}
+        />
+        {locked && <Icon name="lock" size={20} color={C.muted} />}
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  label: { fontFamily: F.semi, fontSize: 14.5, color: C.text, marginBottom: 8, marginLeft: 4 },
+  box: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15 },
+  input: { flex: 1, height: '100%', padding: 0, fontFamily: F.regular, fontSize: 15.5, color: C.text },
+});

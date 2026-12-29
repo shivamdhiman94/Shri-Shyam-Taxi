@@ -7,7 +7,12 @@ import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
 import type { Booking } from '../types';
 
-type Props = { bookings: Booking[]; search: string; setSearch: (text: string) => void };
+type Props = {
+  name: string | null;
+  bookings: Booking[];
+  search: string;
+  setSearch: (text: string) => void;
+};
 
 const stats: { icon: IconName; value: string; label: string }[] = [
   { icon: 'car', value: '12', label: 'Active Bookings' },
@@ -22,7 +27,7 @@ const quick: { icon: IconName; label: string }[] = [
 const statusColor: Record<string, string> = { Open: C.green, Ended: C.orange };
 const later = (title: string) => Alert.alert(title, 'This section will be available in the full app.');
 
-export function MarketScreen({ bookings, search, setSearch }: Props) {
+export function MarketScreen({ name, bookings, search, setSearch }: Props) {
   const [showAll, setShowAll] = useState(false);
   const text = search.trim().toLowerCase();
   const found = bookings.filter((b) =>
@@ -33,9 +38,14 @@ export function MarketScreen({ bookings, search, setSearch }: Props) {
   return (
     <>
       <View style={s.hello}>
-        <View>
+        <View style={{ flex: 1, marginRight: 16 }}>
           <Text style={s.helloText}>Hello,</Text>
-          <Text style={s.helloName}>Shri Shyam Taxi 👋</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+            <Text style={[s.helloName, { flexShrink: 1 }]} numberOfLines={1}>
+              {name ?? 'Welcome'}
+            </Text>
+            <Text style={s.helloName}>{'\u00A0👋'}</Text>
+          </View>
         </View>
         <Pressable
           accessibilityRole="button"

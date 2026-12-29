@@ -1,50 +1,62 @@
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { toMobileNumber } from '../auth/rules';
 import { Icon, type IconName } from '../components/Icon';
 import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
+import type { Account, Role } from '../types';
 
-type Props = { isAdmin: boolean; onAbout: () => void; onAdmin: () => void; onLogout: () => void };
-type Item = { icon: IconName; label: string; value?: string; onPress?: () => void };
+type Props = {
+  account: Account;
+  onPersonal: () => void;
+  onSupplier: () => void;
+  onAbout: () => void;
+  onAdmin: () => void;
+  onLogout: () => void;
+};
+// Without "roles", everyone sees the item. Hiding one protects nothing: the database checks every action.
+type Item = { icon: IconName; label: string; value?: string; onPress?: () => void; roles?: Role[] };
 
-const account: Item[] = [
-  { icon: 'account-lock', label: 'Personal Information' },
-  { icon: 'star-circle', label: 'My Network' },
-  { icon: 'percent-circle', label: 'Offers & Contest' },
-  { icon: 'account-tie-hat', label: 'Manage Drivers' },
-  { icon: 'car', label: 'Manage Vehicles' },
-  { icon: 'credit-card', label: 'Payment Methods' },
-  { icon: 'google-translate', label: 'Language', value: 'English' },
-  { icon: 'cash-sync', label: 'Transactions' },
-];
-
-export function ProfileScreen({ isAdmin, onAbout, onAdmin, onLogout }: Props) {
+export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmin, onLogout }: Props) {
+  const personal: Item[] = [
+    { icon: 'account-lock', label: 'Personal Information', onPress: onPersonal },
+    { icon: 'star-circle', label: 'My Network' },
+    { icon: 'percent-circle', label: 'Offers & Contest' },
+    { icon: 'account-tie-hat', label: 'Manage Drivers', roles: ['supplier'] },
+    { icon: 'car', label: 'Manage Vehicles', roles: ['supplier'] },
+    { icon: 'credit-card', label: 'Payment Methods', roles: ['customer', 'supplier'] },
+    { icon: 'google-translate', label: 'Language', value: 'English' },
+    { icon: 'cash-sync', label: 'Transactions', roles: ['customer', 'supplier'] },
+  ];
   const general: Item[] = [
     { icon: 'information', label: 'About Us', onPress: onAbout },
     { icon: 'lock', label: 'Privacy Policy' },
     { icon: 'puzzle', label: 'App Tutorials' },
-    { icon: 'check-decagram', label: 'Become a verified supplier' },
+    { icon: 'check-decagram', label: 'Become a verified supplier', onPress: onSupplier, roles: ['customer'] },
     { icon: 'headset', label: 'Help & Support' },
-    ...(isAdmin ? [{ icon: 'view-dashboard', label: 'Admin Panel', onPress: onAdmin } as Item] : []),
+    { icon: 'view-dashboard', label: 'Admin Panel', onPress: onAdmin, roles: ['admin'] },
     { icon: 'logout', label: 'Logout', onPress: onLogout },
   ];
+  const forRole = (items: Item[]) => items.filter(({ roles }) => !roles || roles.includes(account.role));
   const soon = (label: string) => Alert.alert(label, 'This page will be available in the full app.');
 
   return (
     <>
-      <Pressable accessibilityRole="button" style={s.head} onPress={() => soon('Personal Information')}>
+      <Pressable accessibilityRole="button" style={s.head} onPress={onPersonal}>
         <Image source={require('../../assets/app/logo-badge.png')} style={s.logo} />
         <View style={{ flex: 1 }}>
-          <Text style={s.name}>Shri Shyam Taxi</Text>
+          <Text style={s.name} numberOfLines={2}>
+            {account.name ?? 'Add your name'}
+          </Text>
           <View style={s.phoneRow}>
-            <Text style={s.phone}>8433062980</Text>
+            <Text style={s.phone}>{toMobileNumber(account.phone ?? '')}</Text>
             <Icon name="ion:checkmark-circle" size={21} color="#0A84FF" />
           </View>
         </View>
         <Icon name="ion:chevron-forward" size={23} color="#7A3E12" />
       </Pressable>
       {[
-        { title: 'Account', items: account },
-        { title: 'General', items: general },
+        { title: 'Account', items: forRole(personal) },
+        { title: 'General', items: forRole(general) },
       ].map((group) => (
         <View key={group.title}>
           <Text style={[styles.sectionTitle, s.groupTitle]}>{group.title}</Text>

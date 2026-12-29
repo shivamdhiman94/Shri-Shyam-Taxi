@@ -15,6 +15,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { saveApplication, savePersonalInformation } from './src/api/account';
+import { NO_CONNECTION } from './src/api/supabase';
 import {
   BLOCKED,
   currentAccount,
@@ -22,6 +24,7 @@ import {
   onLoggedOut,
   restoreLogin,
   type OtpPurpose,
+  type Restored,
 } from './src/auth/auth';
 import { BottomNav } from './src/components/BottomNav';
 import { Button } from './src/components/Button';
@@ -36,7 +39,9 @@ import { CreateBookingScreen } from './src/screens/CreateBookingScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { MarketScreen } from './src/screens/MarketScreen';
 import { MyBookingsScreen } from './src/screens/MyBookingsScreen';
+import { PersonalInformationScreen } from './src/screens/PersonalInformationScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
+import { SupplierApplicationScreen } from './src/screens/SupplierApplicationScreen';
 import { VerifyPhoneScreen } from './src/screens/VerifyPhoneScreen';
 import { C } from './src/theme/colors';
 import { styles } from './src/theme/styles';
@@ -68,16 +73,27 @@ function Main() {
     setAccount(currentAccount());
     setScreen('home');
   };
+  const refuse = (result: Restored) => {
+    setScreen('login');
+    if (result === 'blocked') Alert.alert('Login failed', BLOCKED);
+  };
   const restore = () => {
     setScreen('loading');
     restoreLogin().then(
       (result) => {
-        if (result === 'signedIn') return enter();
-        setScreen(result === 'offline' ? 'offline' : 'login');
-        if (result === 'blocked') Alert.alert('Login failed', BLOCKED);
+        if (result === 'signedIn') enter();
+        else if (result === 'offline') setScreen('offline');
+        else refuse(result);
       },
       () => setScreen('login'),
     );
+  };
+  // Asks the server again while the app is open. Someone who logs out meanwhile stays logged out.
+  const refresh = async (): Promise<Restored> => {
+    const result = await restoreLogin();
+    if (result === 'signedIn') setAccount((now) => now && currentAccount());
+    else if (result !== 'offline') refuse(result);
+    return result;
   };
   useEffect(restore, []);
   useEffect(() => onLoggedOut(() => setScreen((now) => (now === 'home' ? 'login' : now))), []);
@@ -86,6 +102,7 @@ function Main() {
     return (
       <Home
         account={account}
+        refresh={refresh}
         onLogout={() => {
           setPhone('');
           setAccount(null);
@@ -132,9 +149,11 @@ function Main() {
 }
 
 // Screen state lives here so it is kept when the user switches tabs, and is gone after a logout.
-function Home({ account, onLogout }: { account: Account; onLogout: () => void }) {
+type HomeProps = { account: Account; refresh: () => Promise<Restored>; onLogout: () => void };
+
+function Home({ account, refresh, onLogout }: HomeProps) {
   const [tab, setTab] = useState<Tab>('Market');
-  const [page, setPage] = useState<'About' | 'Admin' | null>(null);
+  const [page, setPage] = useState<'About' | 'Admin' | 'Personal' | 'Supplier' | null>(null);
   const [trip, setTrip] = useState<TripType>('One Way');
   const [vehicle, setVehicle] = useState('');
   const [pickup, setPickup] = useState('');
@@ -145,6 +164,16 @@ function Home({ account, onLogout }: { account: Account; onLogout: () => void })
   const [chatTab, setChatTab] = useState<ChatTab>('Posted');
   const [sent, setSent] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState('');
+
+  // After a change, the screens show what the server has saved. Answers false when the person had to be logged out.
+  const change = async (accepted: Promise<boolean>) => {
+    const saved = await accepted;
+    const result = await refresh();
+    if (result === 'offline') throw new Error(NO_CONNECTION);
+    if (result !== 'signedIn') return false;
+    if (!saved) throw new Error('These details cannot be changed now.');
+    return true;
+  };
 
   if (page === 'Admin') {
     return (
@@ -169,11 +198,30 @@ function Home({ account, onLogout }: { account: Account; onLogout: () => void })
         >
           {page === 'About' ? (
             <AboutScreen onBack={() => setPage(null)} />
+          ) : page === 'Personal' ? (
+            <PersonalInformationScreen
+              account={account}
+              onSave={(name, city) => change(savePersonalInformation(account.id, name, city))}
+              onBack={() => setPage(null)}
+            />
+          ) : page === 'Supplier' ? (
+            // Starts again with the saved text when the application is sent or its status changes.
+            <SupplierApplicationScreen
+              key={account.application?.status ?? 'none'}
+              account={account}
+              onSend={(businessName, city) => change(saveApplication(account, businessName, city))}
+              onBack={() => setPage(null)}
+            />
           ) : (
             <>
               {tab !== 'Market' && <BackToMarket onBack={() => setTab('Market')} />}
               {tab === 'Market' && (
-                <MarketScreen bookings={marketBookings} search={search} setSearch={setSearch} />
+                <MarketScreen
+                  name={account.name}
+                  bookings={marketBookings}
+                  search={search}
+                  setSearch={setSearch}
+                />
               )}
               {tab === 'My Bookings' && (
                 <MyBookingsScreen
@@ -213,7 +261,13 @@ function Home({ account, onLogout }: { account: Account; onLogout: () => void })
               )}
               {tab === 'Profile' && (
                 <ProfileScreen
-                  isAdmin={account.role === 'admin'}
+                  account={account}
+                  onPersonal={() => setPage('Personal')}
+                  onSupplier={() => {
+                    setPage('Supplier');
+                    // It may have been approved since the app opened.
+                    refresh().catch(() => undefined);
+                  }}
                   onAbout={() => setPage('About')}
                   onAdmin={() => setPage('Admin')}
                   onLogout={onLogout}
