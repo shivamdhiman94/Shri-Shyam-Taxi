@@ -1,4 +1,4 @@
-# Shri Shyam Taxi — Phase 1 UI/UX Starter
+ # Shri Shyam Taxi — Phase 1 UI/UX Starter
 
 An Android and iOS taxi marketplace app built with React Native + Expo from one shared codebase. Mobile only: there is no admin website. Admin / Owner features belong inside the app, shown by user role.
 

@@ -1,8 +1,15 @@
 Shri Shyam Taxi: raw results of the security review, 28 December 2026
-Explained in SECURITY-REVIEW.md. Parts 1 to 11 ran on a test computer, part 12 on the real Supabase project.
+Explained in SECURITY-REVIEW.md.
+
+  Parts 1 to 11  Local: on a test computer, with a temporary database and a simulated MSG91
+  Part 12        Real project: the Supabase project, its database and its Auth settings
+  Part 13        Not tested against real services
+
+The 44 login tests and the 34 admin second-step (MFA) tests ran only locally. MSG91 was simulated, so no SMS was sent.
+Real SMS delivery is still untested.
 
 ====================================================================================================
-1. Database tests: npm test -- --all
+1. Local: database tests (npm test -- --all)
 ====================================================================================================
 
 PostgreSQL 17.12: 8 migrations applied
@@ -598,7 +605,7 @@ ok   12_unauthorized_access_test.sql: 142 passed, 0 failed
 12 files: 575 checks passed, 0 checks failed
 
 ====================================================================================================
-2. Rules broken on purpose
+2. Local: rules broken on purpose
 ====================================================================================================
 Each rule, right, check and table setting was removed or weakened, one at a time. "Noticed" means that a test failed.
 
@@ -609,7 +616,7 @@ tables: 87 rules broken, 87 noticed, 0 missed, 6/6 untouched copies passed (22 s
 constraints: 61 rules broken, 61 noticed, 0 missed, 6/6 untouched copies passed (16 s)
 
 ====================================================================================================
-3. Admin second step on the real Supabase Auth server v2.200.0
+3. Local: admin second step (MFA) on a copy of Supabase's Auth server v2.200.0, with a simulated MSG91
 ====================================================================================================
 
 ok   signing in by OTP gives a first-step token
@@ -650,7 +657,7 @@ ok   a second step by SMS cannot be set up (mfa_phone_enroll_not_enabled)
 34 passed, 0 failed
 
 ====================================================================================================
-4. The gap in the version before this review (commit 683882a), on the same server
+4. Local: the gap in the version before this review (commit 683882a), on the same copy
 ====================================================================================================
 
 ok   reviewed version: the owner adds a person who has not set up an authenticator app yet
@@ -662,20 +669,21 @@ ok   GAP: and are now an admin
 5 as described, 0 not
 
 ====================================================================================================
-5. Login flow on the same server, with a stand-in for MSG91
+5. Local: login on the same copy, with a simulated MSG91
 ====================================================================================================
 
+settings under test: OTP 120 s, next OTP after 30 s, MSG91 is told 2 minutes
 ok   sign-up OTP sent
 ok   OTP is 6 digits
-ok   second OTP inside 60s refused
-      {
-  code: 429,
-  error_code: 'over_sms_send_rate_limit',
-  msg: 'For security purposes, you can only request this after 59 seconds.'
-}
+ok   function and Supabase agree: MSG91 is told 2 minutes
+ok   second OTP at once refused
+      For security purposes, you can only request this after 29 seconds.
+ok   and still refused a few seconds before 30 s
+ok   accepted after 30 s
+ok   the older OTP no longer works
 ok   wrong OTP refused
-ok   OTP refused after 5 minutes
-ok   OTP accepted at 4m50s
+ok   OTP refused after 120 s
+ok   OTP accepted at 110 s
 ok   token lasts 1 hour
 ok   OTP works only once
 ok   weak password refused
@@ -715,10 +723,10 @@ ok   OTP guessing limited per address, after 30
 ok   password guessing limited per address, 30 let through
 ok   app key cannot call the limit function
 ok   no OTP in function log
-40 ok, 0 failed
+44 ok, 0 failed
 
 ====================================================================================================
-6. The send-sms function by itself
+6. Local: the send-sms function by itself, with a simulated MSG91
 ====================================================================================================
 
 running 6 tests from ./handler_test.ts
@@ -732,7 +740,7 @@ reports an MSG91 error that arrives as 200 OK, without logging the OTP ... ok (1
 ok | 6 passed | 0 failed (95ms)
 
 ====================================================================================================
-7. Rehearsal of "supabase db push" on an empty server on this computer
+7. Local: rehearsal of "supabase db push" on an empty server on this computer
 ====================================================================================================
 The address and secret of the SMS hook were made up for this rehearsal.
 
@@ -774,7 +782,7 @@ recorded as applied: 8 ["foundation","people","fleet","bookings","notifications_
 after the push: 575 checks passed, 0 checks failed
 
 ====================================================================================================
-8. Sign-up written by Supabase's own database role, and all tests on a server with closed default rights
+8. Local: sign-up written by Supabase's own database role, and all tests on a server with closed default rights
 ====================================================================================================
 
 automatic rights left before the migrations: 0
@@ -793,7 +801,7 @@ Auth role reading public.bookings: refused (42501)
 Auth role reading private.admins: refused (42501)
 
 ====================================================================================================
-9. Two people changing the same record at the same moment
+9. Local: two people changing the same record at the same moment
 ====================================================================================================
 
 ok  pending   confirm + confirm2: done, then refused: No pending booking found (waited) => confirmed, fare 1000.00, current assignments 0
@@ -826,9 +834,11 @@ ok  pending   accept + accept: done, then done (waited) => pending, fare -, curr
 26 pairs, 0 with wrong data
 
 ====================================================================================================
-10. Supabase's own database checker
+10. Local: Supabase's own database checker
 ====================================================================================================
-The second list is a control: with a badly made table added, the checker does report it.
+The second list is a control. A badly made table, public.bad, was added on purpose to show that the checker reports it.
+It existed only in the temporary database on this computer. It is not in the migrations and not on the real project.
+Both lists come from that temporary database. The numbers of the real project are in part 12.
 
 == our migrations: 26 findings
 INFO unused_index (24)
@@ -860,7 +870,7 @@ INFO rls_enabled_no_policy (2)
     Table `private.admins` has RLS enabled, but no policies exist
     Table `private.otp_messages` has RLS enabled, but no policies exist
 
-== control with a bad table: 28 findings
+== control, with the table public.bad added on purpose: 28 findings
 INFO no_primary_key (1)
     Table `public.bad` does not have a primary key
 INFO unused_index (24)
@@ -895,7 +905,7 @@ ERROR rls_disabled_in_public (1)
     Table `public.bad` is public, but RLS has not been enabled.
 
 ====================================================================================================
-11. Search for keys and passwords
+11. Local: search for keys and passwords
 ====================================================================================================
 The matches are harmless: "service_role" is the name of a database role, the two tokens were made up for the tests,
 and the long text is a web address.
@@ -951,8 +961,12 @@ Test build for iOS with made-up secrets in its .env:
   not in the app SEND_SMS_HOOK_SECRET
 
 ====================================================================================================
-12. The real Supabase project "shri-shyam-taxi" (Mumbai, PostgreSQL 17.12), after the migrations were applied
+12. Real project: "shri-shyam-taxi" (Mumbai, PostgreSQL 17.12), after the migrations were applied
 ====================================================================================================
+
+The 575 database checks and the 162 access attempts below ran on 28 December 2026, at about 20:50. They were not
+repeated when this file was updated later that evening. The structure, rights and rules were compared again at 23:05:
+nothing had changed since those checks.
 
 Applied by "supabase db push": 20261227180000, 20261227180100, 20261227180200, 20261227180300, 20261227180400,
 20261227180500, 20261227180600, 20261228120000
@@ -960,6 +974,7 @@ Applied by "supabase db push": 20261227180000, 20261227180100, 20261227180200, 2
 Compared with the tested database (entries: here / there / different)
   columns 109 / 109 / 0       constraints 83 / 83 / 0     indexes 53 / 53 / 0      rules 32 / 32 / 0
   functions 38 / 38 / 0       triggers 17 / 17 / 0        types 7 / 7 / 0          tables and counters 19 / 19 / 0
+  The project has 16 tables (14 in public, 2 in private), not 19. The 19 also includes 3 number counters.
   schemas 2 / 2 / 1: Supabase's own administrator "postgres" is also named on the schema "public"
 
 Database tests, each file in one transaction that was rolled back
@@ -978,7 +993,32 @@ ok   12_unauthorized_access_test.sql: 142 passed, 0 failed
 
 12 files: 575 checks passed, 0 checks failed
 Afterwards: rows, number counters, schemas, extensions and structure the same as before the tests.
-Rows in the project: 8 in vehicle_types, 0 in all other tables, 0 accounts.
+Rows in the project: 8 in vehicle_types, 0 in the other 15 tables, 0 accounts.
+
+Migrations recorded in the project, compared with the files in Git (commit f3ca468)
+  migrations 8 / 8 / 0        statements 195 / 195 / 0, character for character
+
+Auth settings, read from the project on 28 December 2026 at 22:36
+  OTP lifetime                       120 seconds
+  OTP length                         6 digits
+  next OTP for the same number       after 30 seconds
+  email sign-in                      off
+  phone sign-in                      off
+  anonymous sign-in                  off
+  "Confirm phone"                    on
+  Send SMS hook                      off, no address
+  second step by app / by SMS        on / off
+  shortest password                  8 characters
+  letter and number in a password    not required: "lettersonly" passes the password check (tried at about 22:20)
+  new sign-in for a new password     not required
+  SMS for the whole project          30 an hour
+  per address, in 5 minutes          30 sign-ins and OTP requests, 30 OTP checks, 150 token requests
+  access token                       3600 seconds
+  refresh token                      works once
+  schemas of the Data API            public, graphql_public
+  functions deployed                 none
+  function secrets                   none
+  login server                       v2.200.0
 
 Web API with only the app's public key
   read      14 tables      14 refused
@@ -993,9 +1033,25 @@ Web API with only the app's public key
   log in with a made-up number          refused (phone logins are disabled)
 
 Supabase's own database checker (supabase db advisors --remote --level info)
-  errors 0, warnings 0, notes 26: 24 unused indexes, 2 private tables without rules
+  right after the migrations, 20:45  errors 0, warnings 0, notes 26: 24 unused indexes, 2 private tables without rules
+  currently, 23:05                   errors 0, warnings 0, notes 9: 7 unused indexes, 2 private tables without rules
+  The database tests had used 17 of the 24 indexes listed as unused. No index and no rule was changed in between.
 
 Test build for Android with the project's own address and public key
   in the app     EXPO_PUBLIC_SUPABASE_URL
   in the app     EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   not in the app anything that looks like a secret key, a service_role token or a hook secret
+
+====================================================================================================
+13. Not tested against real services
+====================================================================================================
+
+  a real SMS through MSG91                        not tested, none has been sent
+  the send-sms function on Supabase               not deployed
+  sign-up, OTP, login, password reset             not tested on the project, passed only locally (part 5)
+  admin second step with an authenticator app     not tested on the project, passed only locally (part 3)
+  signed-in people through Supabase's web API     not tested, nobody can sign in yet
+  the app's login on a phone                      not tested, the screens have run only in a desktop browser
+  the app's screens for the authenticator code    not built
+
+What is left to do: "Remaining steps" in OTP-LOGIN.md.

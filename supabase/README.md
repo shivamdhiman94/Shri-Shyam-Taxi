@@ -2,10 +2,26 @@
 
 The database for the Shri Shyam Taxi app, made for Supabase (PostgreSQL 17).
 
-**Status:** all 8 migrations were applied to the Supabase project `shri-shyam-taxi` (Mumbai) on 28 December 2026. Do not
-edit those files any more. The login settings and the SMS function are not on the project yet.
-The [security review](../docs/SECURITY-REVIEW.md) has the results, and
-[Login and OTP](../docs/OTP-LOGIN.md) explains how people sign in.
+**Status on 28 December 2026**
+
+- **Migrations:** all 8 are applied to the Supabase project `shri-shyam-taxi` (Mumbai). What was applied is identical to
+  the files here. Do not edit those files any more.
+- **Records:** the project has 16 tables. Only `vehicle_types` is filled, with the 8 vehicle types. There are no
+  accounts.
+- **Login:** not in use yet. On the project an OTP is valid for 2 minutes, and a new one can be requested after 30
+  seconds. Email sign-in is off and stays off. Phone sign-in and the SMS hook are off too, and the `send-sms` function
+  is not deployed, so nobody can sign in.
+- **Tested on the project:** only the database. 575 checks passed, 0 failed, and 162 access attempts with only the
+  app's public key were all refused. Both ran at about 20:50. They were **not repeated** when the documents were updated
+  later that evening.
+- **Supabase's database checker on the project:** currently 0 errors, 0 warnings, 9 notes. Right after the migrations
+  there were 26 notes. The database tests then used 17 of the 24 indexes listed as unused.
+- **Tested only locally:** the 44 login tests and the 34 admin second-step (MFA) tests, all passed. MSG91 was simulated,
+  so no SMS was sent. The 575 database checks passed locally too.
+- **Not tested:** real SMS delivery through MSG91, login on the project, and the app on a phone connected to it.
+
+The [security review](../docs/SECURITY-REVIEW.md) has the results. [Login and OTP](../docs/OTP-LOGIN.md) explains how
+people sign in, and lists the [remaining steps](../docs/OTP-LOGIN.md#remaining-steps).
 
 - `migrations/` creates the tables, access rules and actions. The files run in order.
 - `tests/` proves that people cannot see or change what is not theirs.
@@ -80,6 +96,9 @@ another. The business support number has no special rights.
 
 ## Make someone an admin
 
+**Not possible yet:** phone sign-in is off, and the app has no screen for step 3
+([what has to be built](../docs/OTP-LOGIN.md#7-admin-mfa-screens-in-the-app)). These steps were tested only locally.
+
 Only the project owner can do this, in the SQL editor of the Supabase dashboard. Every admin is tied to
 one authenticator app, so the app is set up first. Otherwise, whoever got hold of the admin's phone number
 could set up their own.
@@ -114,19 +133,25 @@ takes them off the admin list. Then repeat steps 3 and 4.
 
 ## Apply to a Supabase project
 
-Only after the owner has approved it. With the Supabase CLI, version 3:
+For `shri-shyam-taxi`, steps 1 to 6 were done on 28 December 2026. Step 7 is still open. For that project, follow the
+[remaining steps](../docs/OTP-LOGIN.md#remaining-steps) instead.
+
+For another project, only after the owner has approved it. With the Supabase CLI, version 3:
 
 1. Create the project in the region South Asia (Mumbai). Under "Data access", keep "Enable Data API" on and the other
    two options off. The migrations turn on RLS and give access themselves. With "Enable RLS on new tables
    automatically" on, they also work, but Supabase adds a function of its own and 5 of the tests report it.
-2. In the terminal, set `SEND_SMS_HOOK_URI` (`https://<project-ref>.supabase.co/functions/v1/send-sms`) and
-   `SEND_SMS_HOOK_SECRET`. `config.jsonc` reads them, and the CLI stops without them.
+2. If the SMS hook is set to `true` in `config.jsonc`, first set `SEND_SMS_HOOK_URI`
+   (`https://<project-ref>.supabase.co/functions/v1/send-sms`) and `SEND_SMS_HOOK_SECRET` in the terminal. The CLI stops
+   without them.
 3. `supabase link <project-ref>`, then `supabase db push --remote --dry-run`. This only lists the migrations.
 4. `supabase db push --remote` applies them. Without `--remote` it means a database on this computer.
 5. `supabase db advisors --remote --level info` runs Supabase's own checks. About our tables, expect only notes on
    unused indexes, and on the two private tables having no rules.
 6. With only the publishable key, call the API and confirm that every table and action is refused.
-7. Continue with the login settings in [functions/send-sms/README.md](functions/send-sms/README.md).
+7. Continue with the login settings in [functions/send-sms/README.md](functions/send-sms/README.md). What
+   `shri-shyam-taxi` already has is in the
+   [security review](../docs/SECURITY-REVIEW.md#real-project-auth-settings).
 
 ## When changing the database later
 

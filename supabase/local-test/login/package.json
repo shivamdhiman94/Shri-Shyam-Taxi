@@ -1,0 +1,15 @@
+{
+  "name": "shri-shyam-taxi-login-tests",
+  "private": true,
+  "type": "module",
+  "description": "Runs the login with the real Supabase Auth server on this computer. No SMS is sent.",
+  "scripts": {
+    "test": "node customers.mjs && node admins.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "deno": "2.9.10"
+  }
+}
