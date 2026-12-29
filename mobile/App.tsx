@@ -1,10 +1,28 @@
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { useFonts } from 'expo-font';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StatusBar, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { logOut, onLoggedOut, restoreLogin, type OtpPurpose } from './src/auth/auth';
+import { hasAdminMenu, logOut, onLoggedOut, restoreLogin, type OtpPurpose } from './src/auth/auth';
 import { BottomNav } from './src/components/BottomNav';
 import { Button } from './src/components/Button';
-import { sampleBookings } from './src/data/demoBookings';
+import { useBack } from './src/components/useBack';
+import { demoAdmin } from './src/data/demoAdmin';
+import { marketBookings, myBookings } from './src/data/demoBookings';
+import { demoChats } from './src/data/demoChats';
+import { AboutScreen } from './src/screens/AboutScreen';
+import { AdminScreen } from './src/screens/AdminScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { CreateBookingScreen } from './src/screens/CreateBookingScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -14,7 +32,7 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { VerifyPhoneScreen } from './src/screens/VerifyPhoneScreen';
 import { C } from './src/theme/colors';
 import { styles } from './src/theme/styles';
-import type { BookingTab, Tab, TripType } from './src/types';
+import type { BookingTab, ChatTab, Tab, TripType } from './src/types';
 
 export default function App() {
   return (
@@ -29,6 +47,13 @@ type Screen = 'loading' | 'offline' | 'login' | OtpPurpose | 'home';
 function Main() {
   const [screen, setScreen] = useState<Screen>('loading');
   const [phone, setPhone] = useState('');
+  // If the font cannot be loaded, the app still opens with the phone's own font.
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
 
   const restore = () => {
     setScreen('loading');
@@ -40,7 +65,7 @@ function Main() {
   useEffect(restore, []);
   useEffect(() => onLoggedOut(() => setScreen((now) => (now === 'home' ? 'login' : now))), []);
 
-  if (screen === 'home') {
+  if (screen === 'home' && (fontsLoaded || fontError)) {
     return (
       <Home
         onLogout={() => {
@@ -75,7 +100,7 @@ function Main() {
   }
   return (
     <SafeAreaView style={[styles.safe, { justifyContent: 'center', padding: 24 }]}>
-      {screen === 'loading' ? (
+      {screen !== 'offline' ? (
         <ActivityIndicator size="large" color={C.orange} />
       ) : (
         <>
@@ -90,65 +115,118 @@ function Main() {
 // Screen state lives here so it is kept when the user switches tabs, and is gone after a logout.
 function Home({ onLogout }: { onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('Market');
+  const [page, setPage] = useState<'About' | 'Admin' | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [trip, setTrip] = useState<TripType>('One Way');
-  const [vehicle, setVehicle] = useState('Ertiga');
+  const [vehicle, setVehicle] = useState('');
   const [pickup, setPickup] = useState('');
   const [drop, setDrop] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [bookingTab, setBookingTab] = useState<BookingTab>('Booking Posted');
-  const [chatText, setChatText] = useState('');
-  const [messages, setMessages] = useState([
-    'Welcome to Shri Shyam Taxi support. This is a demo conversation.',
-  ]);
+  const [chatTab, setChatTab] = useState<ChatTab>('Posted');
+  const [sent, setSent] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState('');
 
+  useEffect(() => {
+    hasAdminMenu().then(setIsAdmin, () => undefined);
+  }, []);
+
+  if (page === 'Admin') {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: C.white }]}>
+        <StatusBar barStyle="dark-content" />
+        <AdminScreen data={demoAdmin} onBack={() => setPage(null)} onLogout={onLogout} />
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
-      <View style={styles.app}>
-        <ScrollView contentContainerStyle={styles.content}>
-          {tab === 'Market' && (
-            <MarketScreen bookings={sampleBookings} search={search} setSearch={setSearch} />
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="dark-content" />
+      {/* The peach glow at the top of every screen. */}
+      <View style={glow.top} />
+      <KeyboardAvoidingView style={styles.app} behavior="padding">
+        <ScrollView
+          key={page ?? tab}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {page === 'About' ? (
+            <AboutScreen onBack={() => setPage(null)} />
+          ) : (
+            <>
+              {tab !== 'Market' && <BackToMarket onBack={() => setTab('Market')} />}
+              {tab === 'Market' && (
+                <MarketScreen bookings={marketBookings} search={search} setSearch={setSearch} />
+              )}
+              {tab === 'My Bookings' && (
+                <MyBookingsScreen
+                  bookings={myBookings}
+                  bookingTab={bookingTab}
+                  setBookingTab={setBookingTab}
+                  onOpenChat={() => setTab('Chat')}
+                />
+              )}
+              {tab === 'Post' && (
+                <CreateBookingScreen
+                  {...{
+                    trip,
+                    setTrip,
+                    vehicle,
+                    setVehicle,
+                    pickup,
+                    setPickup,
+                    drop,
+                    setDrop,
+                    date,
+                    setDate,
+                    time,
+                    setTime,
+                  }}
+                  onBack={() => setTab('Market')}
+                />
+              )}
+              {tab === 'Chat' && (
+                <ChatScreen
+                  chats={demoChats}
+                  chatTab={chatTab}
+                  setChatTab={setChatTab}
+                  sent={sent}
+                  onSend={(id, text) => setSent({ ...sent, [id]: [...(sent[id] ?? []), text] })}
+                />
+              )}
+              {tab === 'Profile' && (
+                <ProfileScreen
+                  isAdmin={isAdmin}
+                  onAbout={() => setPage('About')}
+                  onAdmin={() => setPage('Admin')}
+                  onLogout={onLogout}
+                />
+              )}
+            </>
           )}
-          {tab === 'My Bookings' && (
-            <MyBookingsScreen
-              bookings={sampleBookings}
-              bookingTab={bookingTab}
-              setBookingTab={setBookingTab}
-              onOpenChat={() => setTab('Chat')}
-            />
-          )}
-          {tab === 'Post' && (
-            <CreateBookingScreen
-              {...{
-                trip,
-                setTrip,
-                vehicle,
-                setVehicle,
-                pickup,
-                setPickup,
-                drop,
-                setDrop,
-                date,
-                setDate,
-                time,
-                setTime,
-              }}
-            />
-          )}
-          {tab === 'Chat' && (
-            <ChatScreen
-              chatText={chatText}
-              setChatText={setChatText}
-              messages={messages}
-              setMessages={setMessages}
-            />
-          )}
-          {tab === 'Profile' && <ProfileScreen onLogout={onLogout} />}
         </ScrollView>
-        <BottomNav tab={tab} onChange={setTab} />
-      </View>
+      </KeyboardAvoidingView>
+      {page === null && <BottomNav tab={tab} onChange={setTab} />}
     </SafeAreaView>
   );
 }
+
+// Android's back button returns to the first tab before it closes the app.
+function BackToMarket({ onBack }: { onBack: () => void }) {
+  useBack(onBack);
+  return null;
+}
+
+const glow = StyleSheet.create({
+  top: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 260,
+    experimental_backgroundImage: 'linear-gradient(#FDF1E6, #FBF5F1)',
+  },
+});

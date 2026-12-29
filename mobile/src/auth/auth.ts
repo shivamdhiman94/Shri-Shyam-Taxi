@@ -164,6 +164,13 @@ export async function restoreLogin(): Promise<'signedIn' | 'signedOut' | 'offlin
   return isAuthRetryableFetchError(error) ? 'offline' : 'signedOut';
 }
 
+// Only decides whether the app shows the admin menu. The database checks every admin action itself.
+export async function hasAdminMenu(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data } = await supabase.rpc('my_role');
+  return data === 'admin';
+}
+
 // Runs when the login ends, also when the server ended it. Returns a function that stops listening.
 export function onLoggedOut(listener: () => void): () => void {
   const subscription = supabase?.auth.onAuthStateChange((event) => {

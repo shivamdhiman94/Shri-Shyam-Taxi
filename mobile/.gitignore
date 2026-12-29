@@ -9,3 +9,4 @@ dist/
 *.keystore
 credentials.json
 .env*
+!.env.example
