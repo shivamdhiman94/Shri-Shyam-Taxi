@@ -1,5 +1,8 @@
 # Database
 
+> The marketplace of 30 December 2026 changed roles and actions. The tables below have the present rules; what is tested
+> on a real project is older. See [MARKETPLACE.md](../docs/MARKETPLACE.md).
+
 The database for the Shri Shyam Taxi app, made for Supabase (PostgreSQL 17).
 
 **Status on 28 December 2026**
@@ -46,8 +49,7 @@ There is no "role" field that someone could change. The role follows from these 
 | Role | When |
 |---|---|
 | Customer | Everyone whose phone number was verified by OTP |
-| Supplier | An admin approved their application |
-| Driver | They accepted the invite of an approved supplier |
+| Driver | An admin approved their licence and car papers |
 | Admin | They are on the private admin list together with their own authenticator app, and passed the second sign-in step with a code from it |
 
 Blocking someone ends their access at once. It does not affect admins, so one admin cannot lock out
@@ -59,14 +61,16 @@ another. The business support number has no special rights.
 |---|---|---|---|
 | `profiles` | The person, admin | Automatic, after the OTP | The person: own name. Admin: name, block, unblock |
 | `customers` | The person, admin | Automatic, after the OTP | The person: own city. Admin: any |
-| `suppliers` | The supplier, admin | A customer applies, admin | The applicant until it is decided. Admin: any, and approves |
+| `suppliers` (account of a driver) | The driver, admin | Through `apply_as_driver` | Through `apply_as_driver` and `decide_driver` |
 | `vehicle_types` | Everyone signed in | Admin | Admin |
-| `drivers` | Their supplier, the driver, admin | Approved supplier, admin | Their supplier, admin |
-| `vehicles` | Their supplier, admin | Approved supplier, admin | Their supplier, admin |
-| `bookings` | The customer, the assigned supplier and driver, admin | A customer for themselves, admin | Admin: trip details and fare. Status: only through the actions below |
-| `booking_assignments` | The assigned supplier and driver, admin | Only through the actions below | Only through the actions below |
+| `drivers` | The driver, admin | Through `apply_as_driver` | Only through the actions below |
+| `vehicles` | The driver, admin | Through `apply_as_driver` | Through `apply_as_driver` |
+| `booking_offers` | Only through the actions below | Through `make_offer` | Only through the actions below |
+| `complaints` | The person who wrote it, admin | Through `report_problem` | Through `decide_complaint` |
+| `bookings` | The customer, the chosen driver, admin. Open ones: drivers through `open_bookings`, without name and number | A customer for themselves | Only through the actions below |
+| `booking_assignments` | The chosen driver, admin | Only through the actions below | Only through the actions below |
 | `booking_status_history` | Everyone who can see the booking | Automatic | Nobody |
-| `payments` | The customer, admin | Admin | Admin can mark one refunded or void |
+| `payments` | The customer, admin | Server only | Nobody |
 | `notifications` | The person they are for | Server only | The person: mark as read |
 | `push_tokens` | The person | Through `register_push_token` | The person can remove their own |
 | `conversations`, `messages` | Everyone who can see the booking. Support chat: the person, admin | The same people, as themselves | Nobody |
@@ -74,8 +78,7 @@ another. The business support number has no special rights.
 - People who are not signed in can see and do nothing.
 - Nothing can be deleted from the app, except the person's own notification tokens and their own account
   ([how](../docs/ACCOUNT-DELETION.md)).
-- When a booking moves to another supplier, the old supplier and driver lose access at once. The new
-  ones see the whole history and chat of that booking.
+- A driver who gives a trip back loses access at once.
 - A booking chat closes for new messages when the trip ends. Support chat stays open.
 - The reason given for a cancellation or change can be read by everyone on the booking.
 
@@ -83,15 +86,19 @@ another. The business support number has no special rights.
 
 | Action | Who | What it does |
 |---|---|---|
-| `confirm_booking` | Admin | Sets the fare: pending to confirmed |
-| `assign_booking` | Admin | Gives the booking to a supplier, with or without a driver and vehicle: confirmed to assigned |
-| `unassign_booking` | Admin | Takes it back: assigned to confirmed |
-| `set_trip_crew` | Assigned supplier, admin | Chooses the driver and vehicle before the trip starts |
-| `start_trip` | Assigned supplier or driver, admin | Needs a driver and vehicle: assigned to on trip |
-| `complete_trip` | Assigned supplier or driver, admin | On trip to completed |
+| `apply_as_driver` | Everyone except admins | Sends licence and car for checking, also after a change |
+| `decide_driver` | Admin, with a new code | Approves, rejects or suspends a driver |
+| `open_bookings` | Approved driver | The open bookings for their type of car |
+| `make_offer`, `withdraw_offer` | Approved driver | Offers, changes or takes back a price |
+| `booking_offers`, `choose_offer` | Customer of the booking | Compares the offers and chooses one: pending to assigned |
+| `give_back_trip` | Chosen driver, before the start | Assigned to pending |
+| `advance_trip`, `start_trip`, `end_trip` | Chosen driver | On the way, arrived, on trip, payment due |
+| `record_online_payment` | Server only | Payment due to completed, with the platform fee |
+| `pay_test` | Customer, only where `test_payments` is on | The same without money |
+| `report_problem` | Customer or driver of a trip | Writes to the office about the other person |
+| `admin_complaints`, `decide_complaint` | Admin | Closes a complaint, warns or blocks |
 | `cancel_booking` | Customer until the trip starts, admin until it is completed | To cancelled |
 | `trip_details` | Everyone who can see the booking | Names, vehicle and amount due. Customer name and phone numbers show only while assigned or on trip (always for admins) |
-| `my_driver_invites`, `accept_driver_invite` | A customer whose verified number a supplier entered | Makes them that supplier's driver |
 | `register_push_token` | Everyone signed in | Sends notifications to this phone |
 | `delete_my_account` | Everyone signed in, except admins | Deletes the person's data and login. Bookings and payments stay without the person |
 | `my_role` | Everyone signed in | Tells the app which screens to show |

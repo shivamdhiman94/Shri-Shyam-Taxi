@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
-import { confirmBooking, loadAdminBookings, loadAdminDashboard } from '../api/admin';
+import { loadAdminBookings, loadAdminDashboard } from '../api/admin';
 import { needsCode } from '../auth/codes';
 import { CodeForm, CodeSheet } from '../components/CodePrompt';
 import { Header } from '../components/Header';
@@ -9,30 +9,21 @@ import { Icon, type IconName } from '../components/Icon';
 import { Notice } from '../components/Notice';
 import { Status } from '../components/Status';
 import { useBack } from '../components/useBack';
-import {
-  allStatuses,
-  momentText,
-  noFilter,
-  rupees,
-  shortPlace,
-  statusColor,
-  statusLabel,
-} from '../data/bookingRules';
-import { CodeContext, confirm, useAction } from '../data/useAction';
+import { allStatuses, noFilter, rupees, shortPlace, statusColor, statusLabel } from '../data/bookingRules';
+import { CodeContext } from '../data/useAction';
 import { useEvery, useLoad } from '../data/useLoad';
-import { vehicleName } from '../data/vehicles';
 import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
-import type { Account, AdminBooking, BookingFilter, BookingStatus } from '../types';
-import { AdminBookingDetails, amountOf } from './admin/AdminBookingDetails';
+import type { Account, BookingFilter, BookingStatus } from '../types';
+import { AdminBookingDetails } from './admin/AdminBookingDetails';
 import { AdminBookings } from './admin/AdminBookings';
+import { AdminComplaints } from './admin/AdminComplaints';
+import { AdminDrivers } from './admin/AdminDrivers';
 import { AdminPayments } from './admin/AdminPayments';
-import { AdminPeople, type PeopleTab } from './admin/AdminPeople';
+import { AdminPeople } from './admin/AdminPeople';
 import { AdminReports } from './admin/AdminReports';
 import { AdminSettings } from './admin/AdminSettings';
 import { ConversationScreen } from './ConversationScreen';
-import { DriversScreen } from './DriversScreen';
-import { VehiclesScreen } from './VehiclesScreen';
 
 type Props = {
   account: Account;
@@ -41,23 +32,18 @@ type Props = {
   onBack: () => void;
   onLogout: () => void;
 };
-type Section = 'Dashboard' | 'Bookings' | 'Users' | 'Drivers' | 'Vehicles' | 'Payments' | 'Reports' | 'Settings';
-type Page =
-  | { name: Exclude<Section, 'Users'> }
-  | { name: 'Users'; tab: PeopleTab }
-  | { name: 'Booking' | 'Chat'; id: string };
+type Section = 'Dashboard' | 'Bookings' | 'Users' | 'Drivers' | 'Complaints' | 'Payments' | 'Reports' | 'Settings';
+type Page = { name: Section } | { name: 'Booking' | 'Chat'; id: string };
 
 const menu: { icon: IconName; label: Exclude<Section, 'Dashboard'> }[] = [
   { icon: 'clipboard-text-outline', label: 'Bookings' },
   { icon: 'account-multiple-outline', label: 'Users' },
   { icon: 'account-tie-hat-outline', label: 'Drivers' },
-  { icon: 'car-outline', label: 'Vehicles' },
+  { icon: 'information-outline', label: 'Complaints' },
   { icon: 'wallet-outline', label: 'Payments' },
   { icon: 'chart-bar', label: 'Reports' },
   { icon: 'cog-outline', label: 'Settings' },
 ];
-// Bookings without a fare that are shown at once.
-const PENDING = 3;
 
 // Opens only after the second step. This only decides what is shown: the database checks the code with every request.
 export function AdminScreen({ account, first, onBack, onLogout }: Props) {
@@ -99,7 +85,6 @@ export function AdminScreen({ account, first, onBack, onLogout }: Props) {
 
   const choose = (label: Section | 'Logout') => {
     if (label === 'Logout') onLogout();
-    else if (label === 'Users') open({ name: 'Users', tab: 'People' });
     else if (label !== 'Dashboard') {
       if (label === 'Bookings') setFilter(noFilter);
       open({ name: label });
@@ -117,7 +102,6 @@ export function AdminScreen({ account, first, onBack, onLogout }: Props) {
         <Dashboard
           onChoose={choose}
           onBookings={showBookings}
-          onApplications={() => open({ name: 'Users', tab: 'Suppliers' })}
           onOpen={(id) => open({ name: 'Booking', id })}
           onBack={onBack}
         />
@@ -141,11 +125,11 @@ export function AdminScreen({ account, first, onBack, onLogout }: Props) {
                 />
               )}
               {page.name === 'Booking' && <AdminBookingDetails id={page.id} onChat={onChat} onBack={back} />}
-              {page.name === 'Users' && (
-                <AdminPeople me={account.id} first={page.tab} onChat={onChat} onBack={back} />
+              {page.name === 'Users' && <AdminPeople me={account.id} onChat={onChat} onBack={back} />}
+              {page.name === 'Drivers' && <AdminDrivers me={account.id} onChat={onChat} onBack={back} />}
+              {page.name === 'Complaints' && (
+                <AdminComplaints onOpen={(id) => open({ name: 'Booking', id })} onChat={onChat} onBack={back} />
               )}
-              {page.name === 'Drivers' && <DriversScreen onBack={back} />}
-              {page.name === 'Vehicles' && <VehiclesScreen onBack={back} />}
               {page.name === 'Payments' && <AdminPayments onBack={back} />}
               {page.name === 'Reports' && <AdminReports onBack={back} />}
               {page.name === 'Settings' && <AdminSettings onBack={back} />}
@@ -181,24 +165,22 @@ function Gate({ children, onBack }: { children: ReactNode; onBack: () => void })
 type DashboardProps = {
   onChoose: (label: Section | 'Logout') => void;
   onBookings: (statuses: BookingFilter['statuses']) => void;
-  onApplications: () => void;
   onOpen: (bookingId: string) => void;
   onBack: () => void;
 };
 
-function Dashboard({ onChoose, onBookings, onApplications, onOpen, onBack }: DashboardProps) {
+function Dashboard({ onChoose, onBookings, onOpen, onBack }: DashboardProps) {
   useBack(onBack);
   const load = useLoad(async () => {
-    const [numbers, pending, latest] = await Promise.all([
+    const [numbers, latest] = await Promise.all([
       loadAdminDashboard(),
-      loadAdminBookings({ ...noFilter, statuses: ['pending'] }, { size: PENDING }),
       loadAdminBookings(noFilter, { size: 3 }),
     ]);
-    return { numbers, pending: pending.bookings, latest: latest.bookings };
+    return { numbers, latest: latest.bookings };
   });
   useEvery(60, () => void load.again(true));
   const numbers = load.data?.numbers;
-  const waiting = numbers?.statuses.pending ?? 0;
+  const waiting = (numbers?.applications ?? 0) + (numbers?.complaints ?? 0);
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior="padding">
       <ScrollView
@@ -211,26 +193,23 @@ function Dashboard({ onChoose, onBookings, onApplications, onOpen, onBack }: Das
         {numbers && load.data && (
           <>
             <Text style={[styles.headline, { marginTop: 8 }]}>
-              {waiting === 0
-                ? 'No booking needs a fare'
-                : waiting === 1
-                  ? '1 booking needs a fare'
-                  : `${waiting} bookings need a fare`}
+              {waiting === 0 ? 'Nothing waits for you' : waiting === 1 ? '1 thing waits for you' : `${waiting} things wait for you`}
             </Text>
-            <Running statuses={numbers.statuses} onBookings={onBookings} />
-            {load.data.pending.map((booking) => (
-              <PendingBooking
-                key={booking.id}
-                booking={booking}
-                onOpen={() => onOpen(booking.id)}
-                onDone={() => void load.again(true)}
+            {numbers.applications > 0 && (
+              <Waiting
+                title={numbers.applications === 1 ? '1 driver to check' : `${numbers.applications} drivers to check`}
+                text="Look at the licence and the car papers"
+                onPress={() => onChoose('Drivers')}
               />
-            ))}
-            {waiting > load.data.pending.length && (
-              <Pressable accessibilityRole="button" style={s.all} onPress={() => onBookings(['pending'])}>
-                <Text style={styles.link}>See all {waiting}</Text>
-              </Pressable>
             )}
+            {numbers.complaints > 0 && (
+              <Waiting
+                title={numbers.complaints === 1 ? '1 open complaint' : `${numbers.complaints} open complaints`}
+                text="Read it and decide"
+                onPress={() => onChoose('Complaints')}
+              />
+            )}
+            <Running statuses={numbers.statuses} onBookings={onBookings} />
           </>
         )}
 
@@ -252,8 +231,8 @@ function Dashboard({ onChoose, onBookings, onApplications, onOpen, onBack }: Das
         {numbers && load.data && (
           <>
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}>
-              <Total value={String(numbers.total)} label="Total Bookings" />
-              <Total value={rupees(numbers.received)} label="Money Received" />
+              <Total value={rupees(numbers.fees)} label="Platform Fees" />
+              <Total value={rupees(numbers.paid)} label="Paid by Customers" />
             </View>
             <View style={[styles.card, s.card]}>
               <Text style={styles.sectionTitle}>Bookings Overview</Text>
@@ -266,6 +245,7 @@ function Dashboard({ onChoose, onBookings, onApplications, onOpen, onBack }: Das
             </View>
             <View style={[styles.card, s.card]}>
               <Text style={styles.sectionTitle}>By Status</Text>
+              <Count label="All bookings" value={numbers.total} onPress={() => onBookings([])} />
               {allStatuses.map((status) => (
                 <Count
                   key={status}
@@ -278,9 +258,7 @@ function Dashboard({ onChoose, onBookings, onApplications, onOpen, onBack }: Das
             <View style={[styles.card, s.card]}>
               <Text style={styles.sectionTitle}>People</Text>
               <Count label="Customers" value={numbers.customers} />
-              <Count label="Active suppliers" value={numbers.suppliers} />
               <Count label="Active drivers" value={numbers.drivers} />
-              <Count label="Applications" value={numbers.applications} onPress={onApplications} />
             </View>
             <View style={styles.sectionRow}>
               <Text style={styles.sectionTitle}>Recent Bookings</Text>
@@ -320,7 +298,7 @@ function Dashboard({ onChoose, onBookings, onApplications, onOpen, onBack }: Das
   );
 }
 
-const running: BookingStatus[] = ['pending', 'confirmed', 'assigned', 'on_trip'];
+const running: BookingStatus[] = ['pending', 'assigned', 'on_trip', 'payment_due'];
 
 // The bookings that are not finished, as one bar with a part for each status.
 type RunningProps = { statuses: Record<BookingStatus, number>; onBookings: DashboardProps['onBookings'] };
@@ -351,56 +329,20 @@ function Running({ statuses, onBookings }: RunningProps) {
   );
 }
 
-// The fare is what a new booking waits for, so it can be set right here.
-type PendingProps = { booking: AdminBooking; onOpen: () => void; onDone: () => void };
-function PendingBooking({ booking, onOpen, onDone }: PendingProps) {
-  const [fare, setFare] = useState('');
-  const { busy, run } = useAction();
-  const save = () => {
-    const amount = amountOf(fare);
-    if (!amount) return Alert.alert('Enter fare', 'Please enter the fare in rupees, for example 2500.');
-    confirm('Confirm this booking?', `The customer sees the fare of ${rupees(amount)}.`, 'Confirm Booking', () =>
-      void run('Not confirmed', () => confirmBooking(booking.id, amount), onDone),
-    );
-  };
+// Something that only an admin can do.
+function Waiting({ title, text, onPress }: { title: string; text: string; onPress: () => void }) {
   return (
-    <View style={[styles.card, s.pending]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Booking ${booking.number}, ${booking.from} to ${booking.to}`}
-        onPress={onOpen}
-      >
-        <Text style={s.place}>{shortPlace(booking.to)}</Text>
-        <Text style={styles.muted}>
-          from {shortPlace(booking.from)}, {momentText(booking.pickupAt)}, {vehicleName(booking.vehicle)}
-        </Text>
-      </Pressable>
-      <View style={s.fareRow}>
-        <View style={s.fare}>
-          <Text style={s.rupee}>₹</Text>
-          <TextInput
-            accessibilityLabel={`Fare for booking ${booking.number}`}
-            value={fare}
-            onChangeText={setFare}
-            editable={!busy}
-            keyboardType="decimal-pad"
-            placeholder="Enter fare"
-            placeholderTextColor={C.muted}
-            style={s.fareInput}
-            onSubmitEditing={save}
-          />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Confirm booking ${booking.number}`}
-          disabled={busy}
-          style={({ pressed }) => [styles.round, s.confirm, (pressed || busy) && { backgroundColor: C.goldDark }]}
-          onPress={save}
-        >
-          <Text style={s.confirmText}>{busy ? 'Saving...' : 'Confirm'}</Text>
-        </Pressable>
+    <Pressable
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.card, s.waiting, pressed && { backgroundColor: C.raised }]}
+      onPress={onPress}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={s.place}>{title}</Text>
+        <Text style={styles.muted}>{text}</Text>
       </View>
-    </View>
+      <Icon name="ion:chevron-forward" size={20} />
+    </Pressable>
   );
 }
 
@@ -496,25 +438,8 @@ const s = StyleSheet.create({
   name: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   nameText: { fontFamily: F.medium, fontSize: 13 },
-  pending: { padding: 18, marginTop: 12, borderRadius: 28 },
+  waiting: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, marginTop: 12, borderRadius: 28 },
   place: { fontFamily: F.semi, fontSize: 18, lineHeight: 25, letterSpacing: -0.4, color: C.text },
-  fareRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  fare: {
-    flex: 1,
-    minWidth: 0,
-    height: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 18,
-    borderRadius: 25,
-    backgroundColor: C.bg,
-  },
-  rupee: { fontFamily: F.semi, fontSize: 17, color: C.text },
-  fareInput: { flex: 1, minWidth: 0, height: '100%', padding: 0, fontFamily: F.medium, fontSize: 15, color: C.text },
-  confirm: { height: 50, paddingHorizontal: 20, backgroundColor: C.gold },
-  confirmText: { fontFamily: F.semi, fontSize: 15, color: C.ink },
-  all: { alignSelf: 'center', padding: 14 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 20 },
   tile: {
     flexGrow: 1,

@@ -21,6 +21,11 @@ $$;
 insert into public.trip_locations (booking_id, driver_id, latitude, longitude, recorded_at)
 values (tests.id('a_assigned'), tests.id('drv_one'), 27.18, 78.01, now());
 
+insert into public.payments (id, booking_id, amount, method, upi_reference)
+values (tests.id('pay_upi'), tests.id('b_assigned'), 100, 'upi', '412345678902');
+insert into public.complaints (booking_id, reporter_id, against_id, reason)
+values (tests.id('a_done'), tests.id('customer_a'), tests.id('driver_one'), 'late');
+
 create temporary table wrong_data (rule text, table_name text, change text);
 insert into wrong_data values
   ('profiles_phone_format', 'profiles', $$phone = '9876543210'$$),
@@ -66,7 +71,7 @@ insert into wrong_data values
   ('bookings_fare_set_when_confirmed', 'bookings', $$fare_amount = null$$),
   ('booking_assignments_ends_after_start', 'booking_assignments', $$ended_at = assigned_at - interval '1 second'$$),
   ('booking_assignments_supplier_id_fkey', 'booking_assignments',
-    $$supplier_id = gen_random_uuid(), driver_id = null, vehicle_id = null$$),
+    $$supplier_id = gen_random_uuid(), driver_id = null, vehicle_id = null, accepted_at = null, arriving_at = null, arrived_at = null$$),
   ('payments_amount_range', 'payments', $$amount = 0$$),
   ('payments_amount_range', 'payments', $$amount = -100$$),
   ('payments_amount_range', 'payments', $$amount = 'NaN'$$),
@@ -74,7 +79,27 @@ insert into wrong_data values
   ('payments_note_length', 'payments', $$note = repeat('x', 501)$$),
   ('payments_upi_reference_format', 'payments', $$upi_reference = '12345'$$),
   ('payments_upi_reference_format', 'payments', $$upi_reference = '4123 4567 8901'$$),
-  ('payments_upi_reference_only_for_upi', 'payments', $$method = 'cash'$$),
+  ('payments_upi_reference_only_for_upi', 'payments', $$upi_reference = '412345678901' where method = 'online'$$),
+  ('payments_provider_reference_length', 'payments', $$provider_reference = 'x' where method = 'online'$$),
+  ('payments_online_is_split', 'payments', $$driver_amount = null where method = 'online'$$),
+  ('payments_split_adds_up', 'payments', $$driver_amount = driver_amount + 1 where method = 'online'$$),
+  ('payments_split_adds_up', 'payments', $$platform_fee = -1, driver_amount = amount + 1 where method = 'online'$$),
+  ('bookings_fee_range', 'bookings', $$platform_fee = -1$$),
+  ('bookings_fee_range', 'bookings', $$platform_fee = fare_amount$$),
+  ('suppliers_papers_folder', 'suppliers', $$licence_photo = 'other/licence.jpg'$$),
+  ('suppliers_papers_folder', 'suppliers', $$car_photo = 'other/car.jpg'$$),
+  ('suppliers_decision_note_length', 'suppliers', $$decision_note = repeat('x', 501)$$),
+  ('booking_offers_price_range', 'booking_offers', $$price = 0$$),
+  ('booking_offers_price_range', 'booking_offers', $$price = 99.5$$),
+  ('booking_offers_price_range', 'booking_offers', $$price = 'NaN'$$),
+  ('booking_offers_note_length', 'booking_offers', $$note = repeat('x', 201)$$),
+  ('complaints_reason', 'complaints', $$reason = 'ugly'$$),
+  ('complaints_details_length', 'complaints', $$details = repeat('x', 1001)$$),
+  ('complaints_answer_length', 'complaints', $$answer = repeat('x', 501)$$),
+  ('complaints_status', 'complaints', $$status = 'x'$$),
+  ('complaints_outcome', 'complaints', $$status = 'closed', closed_at = now(), outcome = 'x'$$),
+  ('complaints_closed', 'complaints', $$status = 'closed'$$),
+  ('complaints_two_people', 'complaints', $$against_id = reporter_id$$),
   ('notifications_title_length', 'notifications', $$title = '   '$$),
   ('notifications_title_length', 'notifications', $$title = repeat('x', 121)$$),
   ('notifications_body_length', 'notifications', $$body = '   '$$),
@@ -83,11 +108,11 @@ insert into wrong_data values
   ('push_tokens_token_length', 'push_tokens', $$token = repeat('x', 301)$$),
   ('conversations_sides', 'conversations', $$booking_id = null, support_user_id = null$$),
   ('conversations_sides', 'conversations',
-    $$booking_id = tests.id('b_confirmed'), support_user_id = tests.id('customer_a')$$),
+    $$booking_id = tests.id('b_open'), support_user_id = tests.id('customer_a')$$),
   ('conversations_sides', 'conversations', $$kind = 'customer_supplier'$$),
   ('drivers_photo_folder', 'drivers', $$photo_path = 'other/photo.jpg'$$),
-  ('booking_assignments_steps_in_order', 'booking_assignments', $$arriving_at = now()$$),
-  ('booking_assignments_steps_in_order', 'booking_assignments', $$accepted_at = now(), arrived_at = now()$$),
+  ('booking_assignments_steps_in_order', 'booking_assignments', $$accepted_at = null, arriving_at = now(), arrived_at = null$$),
+  ('booking_assignments_steps_in_order', 'booking_assignments', $$arriving_at = null, arrived_at = now()$$),
   ('booking_assignments_steps_need_driver', 'booking_assignments', $$driver_id = null, accepted_at = now()$$),
   ('trip_locations_latitude_range', 'trip_locations', $$latitude = 91$$),
   ('trip_locations_latitude_range', 'trip_locations', $$latitude = 'NaN'$$),
@@ -118,12 +143,12 @@ select lives_ok(format('update public.%I set %s where id = tests.id(%L)', table_
 from (values
   ('profiles', 'customer_a', $$full_name = 'श्याम सुंदर'$$),
   ('profiles', 'customer_a', $$phone = '+919876543210'$$),
-  ('drivers', 'drv_spare', $$license_number = 'UP80 20110012345'$$),
-  ('drivers', 'drv_spare', $$license_number = 'DL-0420110149646'$$),
+  ('drivers', 'drv_new', $$license_number = 'UP80 20110012345'$$),
+  ('drivers', 'drv_new', $$license_number = 'DL-0420110149646'$$),
   ('vehicles', 'car_one', $$registration_number = 'UP80AB1234'$$),
   ('vehicles', 'car_one', $$registration_number = 'DL1CAB1234'$$),
   ('vehicles', 'car_one', $$registration_number = '22BH1234AA'$$),
-  ('payments', 'pay_a', $$upi_reference = '412345678901'$$),
+  ('payments', 'pay_upi', $$upi_reference = '412345678901'$$),
   ('bookings', 'a_pending', $$trip_type = 'round_trip', return_at = pickup_at + interval '1 hour'$$)
 ) as real_values (table_name, name, change);
 
@@ -172,10 +197,12 @@ select bag_eq(
       ('customers', 'city'),
       ('drivers', 'profile_id, phone, license_number, license_expires_on, usual_vehicle_id, photo_path'),
       ('vehicles', 'model'),
-      ('bookings', 'return_at, notes, fare_amount, status_note'),
+      ('bookings', 'return_at, notes, fare_amount, status_note, platform_fee'),
       ('booking_assignments', 'driver_id, vehicle_id, assigned_by, ended_at, accepted_at, arriving_at, arrived_at'),
       ('booking_status_history', 'fare_amount, note, changed_by'),
-      ('payments', 'upi_reference, note, recorded_by'),
+      ('suppliers', 'licence_photo, car_photo, decision_note'), ('booking_offers', 'note'),
+      ('complaints', 'details, outcome, answer, closed_at'),
+      ('payments', 'upi_reference, note, recorded_by, provider_reference, platform_fee, driver_amount'),
       ('notifications', 'booking_id, read_at, conversation_id, event_key'),
       ('conversations', 'booking_id, support_user_id, supplier_id, driver_id'),
       ('messages', 'sender_id, image_path'),

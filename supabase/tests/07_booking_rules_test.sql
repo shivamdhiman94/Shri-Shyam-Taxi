@@ -18,9 +18,13 @@ begin
   values (v_id, tests.id('customer_a'), 'one_way', 'sedan', 'From', 'To', now() + interval '1 day', p_from, 100);
   alter table public.bookings enable trigger user;
 
-  if p_to in ('assigned', 'on_trip', 'completed') then
+  if p_to in ('assigned', 'on_trip', 'payment_due', 'completed') then
     insert into public.booking_assignments (booking_id, supplier_id, driver_id, vehicle_id)
-    values (v_id, tests.id('supplier_one'), tests.id('drv_one'), tests.id('car_one'));
+    values (v_id, tests.id('driver_one'), tests.id('drv_one'), tests.id('car_one'));
+  end if;
+
+  if p_to = 'completed' then
+    insert into public.payments (booking_id, amount, method) values (v_id, 100, 'cash');
   end if;
 
   update public.bookings set status = p_to where id = v_id;
@@ -39,12 +43,12 @@ select bag_eq(
   $$,
   $$
     values
-      ('pending', 'confirmed'), ('pending', 'cancelled'), ('pending', 'expired'),
-      ('confirmed', 'assigned'), ('confirmed', 'cancelled'),
-      ('assigned', 'confirmed'), ('assigned', 'on_trip'), ('assigned', 'cancelled'),
-      ('on_trip', 'completed'), ('on_trip', 'cancelled')
+      ('pending', 'assigned'), ('pending', 'cancelled'), ('pending', 'expired'),
+      ('assigned', 'pending'), ('assigned', 'on_trip'), ('assigned', 'cancelled'),
+      ('on_trip', 'payment_due'), ('on_trip', 'cancelled'),
+      ('payment_due', 'completed'), ('payment_due', 'cancelled')
   $$,
-  'of the 42 possible status changes, exactly these 10 are allowed'
+  'of the 56 possible status changes, exactly these 10 are allowed'
 );
 
 select tests.login_server();
@@ -54,12 +58,12 @@ select throws_ok(
   'P0001', null, 'even server code must create bookings as pending'
 );
 select throws_ok(
-  $$ update public.bookings set status = 'assigned' where id = tests.id('b_confirmed') $$,
+  $$ update public.bookings set status = 'assigned' where id = tests.id('b_open') $$,
   'P0001', null, 'a booking cannot be assigned without an assignment'
 );
 select throws_ok(
-  $$ update public.bookings set status = 'confirmed' where id = tests.id('a_assigned') $$,
-  'P0001', null, 'a booking cannot go back to confirmed while still assigned'
+  $$ update public.bookings set status = 'pending' where id = tests.id('a_assigned') $$,
+  'P0001', null, 'a booking cannot open again while still assigned'
 );
 
 -- History ---------------------------------------------------------------------------------------------
@@ -78,10 +82,10 @@ select results_eq(
      where booking_id = tests.id('a_done') order by id $$,
   $$ values
       ('pending', null::numeric, null::uuid),
-      ('confirmed', 3000, tests.id('admin')),
-      ('assigned', 3000, tests.id('admin')),
-      ('on_trip', 3000, tests.id('admin')),
-      ('completed', 3000, tests.id('admin')) $$,
+      ('assigned', 3000, tests.id('customer_a')),
+      ('on_trip', 3000, tests.id('driver_one')),
+      ('payment_due', 3000, tests.id('driver_one')),
+      ('completed', 3000, null) $$,
   'every step of a booking is recorded in order'
 );
 
@@ -121,7 +125,7 @@ language sql as $$
 $$;
 
 select is(tests.outcome(writer, tests.add_trip(trip_type, return_at)), expected, format('%s adds %s: %s', writer, what, expected))
-from (values ('a customer'), ('an admin'), ('server code'), ('the database owner')) as writers (writer)
+from (values ('a customer'), ('server code'), ('the database owner')) as writers (writer)
 cross join (values
   ('a round trip without a return date', 'round_trip', 'null', 'bookings_return_only_for_round_trip'),
   ('a round trip that never returns', 'round_trip', $$'infinity'$$, 'bookings_dates_are_real'),
@@ -131,15 +135,7 @@ cross join (values
 ) as trips (what, trip_type, return_at, expected);
 
 update public.bookings set trip_type = 'round_trip', return_at = pickup_at + interval '2 days'
-where id = tests.id('b_confirmed');
-select is(tests.outcome(writer, change), 'bookings_return_only_for_round_trip', format('%s cannot %s', writer, what))
-from (values ('an admin'), ('server code'), ('the database owner')) as writers (writer)
-cross join (values
-  ('remove the return date of a round trip',
-    $$update public.bookings set return_at = null where id = tests.id('b_confirmed')$$),
-  ('turn a one-way trip into a round trip without a return date',
-    $$update public.bookings set trip_type = 'round_trip' where id = tests.id('a_pending')$$)
-) as changes (what, change);
+where id = tests.id('b_open');
 
 -- Assignments --------------------------------------------------------------------------------------------
 
@@ -168,21 +164,12 @@ select throws_ok(
      values (tests.id('supplier_two'), tests.id('driver_one'), 'Driver One', '+911000000021') $$,
   '23505', null, 'a driver cannot be active under two suppliers'
 );
-select throws_ok(
-  $$ insert into public.drivers (supplier_id, full_name, phone)
-     values (tests.id('supplier_one'), 'Driver One Again', '+911000000021') $$,
-  '23505', null, 'a supplier cannot have the same driver twice'
-);
 
 -- Deleting accounts ------------------------------------------------------------------------------------------
 
 select throws_matching(
   $$ delete from auth.users where id = tests.id('customer_a') $$,
   'bookings_customer_id_fkey', 'deleting a login cannot wipe out booking records'
-);
-select throws_matching(
-  $$ delete from auth.users where id = tests.id('supplier_one') $$,
-  'supplier_id_fkey', 'nor a supplier''s records'
 );
 select is(
   tests.rows($$ delete from auth.users where id = tests.id('customer_blocked') $$),

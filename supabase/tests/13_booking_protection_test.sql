@@ -60,13 +60,11 @@ select is(
 );
 
 select tests.login_admin();
-select is(tests.book(null, 'customer_b'), 'saved', 'an admin is not limited');
-select tests.login('customer_b');
-select is(tests.book(), 'PT409', 'customer B is still over the limit then');
+select is(tests.book(null, 'customer_b'), '42501', 'an admin does not book for others');
 
 select tests.logout();
 
--- customer B: b_confirmed, b_assigned, form 1, form 2, form 3 and the one of the admin are open.
+-- customer B: b_open, b_assigned, form 1, form 2 and form 3 are open.
 create function tests.frees_a_place(p_change text) returns text
 language plpgsql as $$
 declare
@@ -82,9 +80,6 @@ exception when sqlstate 'UNDO0' then
   return sqlerrm;
 end;
 $$;
-delete from public.booking_status_history h using public.bookings b
-where b.id = h.booking_id and b.customer_id = tests.id('customer_b') and b.request_id = tests.id('form 1');
-delete from public.bookings where customer_id = tests.id('customer_b') and request_id = tests.id('form 1');
 select is(tests.frees_a_place('select 1'), 'PT409', 'with exactly 5 open bookings there is no place');
 select is(
   tests.frees_a_place($$ update public.bookings set status = 'cancelled' where request_id = tests.id('form 2') $$),
@@ -101,17 +96,14 @@ select is(
 select is(
   tests.frees_a_place($$
     update public.bookings set status = 'on_trip' where id = tests.id('b_assigned');
-    update public.bookings set status = 'completed' where id = tests.id('b_assigned')
+    update public.bookings set status = 'payment_due' where id = tests.id('b_assigned');
+    select private.settle(tests.id('b_assigned'), 6000, 'pay_b')
   $$),
   'saved', 'a completed booking does not count'
 );
 select is(
   tests.frees_a_place($$ update public.bookings set status = 'on_trip' where id = tests.id('b_assigned') $$),
   'PT409', 'a booking on trip counts'
-);
-select is(
-  tests.frees_a_place($$ update public.bookings set pickup_at = now() where id = tests.id('b_confirmed') $$),
-  'PT409', 'a confirmed booking counts also after its pickup time'
 );
 
 -- customer A: a_pending, a_assigned and form 1 are open.
@@ -150,7 +142,7 @@ select throws_ok(
   '23514', null, 'the reason has 500 characters at most'
 );
 select throws_ok(
-  $$ select public.cancel_booking(tests.id('b_confirmed')) $$,
+  $$ select public.cancel_booking(tests.id('b_open')) $$,
   'PT404', null, 'without a reason, the booking of someone else still does not seem to exist'
 );
 select is(tests.booking_status('a_pending'), 'pending', 'the booking is unchanged after that');
@@ -163,8 +155,8 @@ select throws_ok(
   'PT404', null, 'a cancelled booking cannot be cancelled again'
 );
 select tests.login_admin();
-select lives_ok($$ select public.cancel_booking(tests.id('b_confirmed')) $$, 'an admin may still leave it out');
-select is(tests.booking_status('b_confirmed'), 'cancelled', 'and the booking is cancelled');
+select lives_ok($$ select public.cancel_booking(tests.id('b_open')) $$, 'an admin may still leave it out');
+select is(tests.booking_status('b_open'), 'cancelled', 'and the booking is cancelled');
 select tests.logout();
 
 -- Expiry ---------------------------------------------------------------------------------------------
@@ -194,11 +186,11 @@ select is_empty(
     select id from (select * from public.bookings except select * from before) changed
     where id not in (tests.id('old pending'), tests.id('now'))
   $$,
-  'confirmed, assigned, running, completed, cancelled and expired bookings are not touched'
+  'assigned, running, unpaid, completed, cancelled and expired bookings are not touched'
 );
 select results_eq(
   $$ select status::text, note, changed_by from public.booking_status_history where booking_id = tests.id('now') $$,
-  $$ values ('expired', 'Not confirmed before the pickup time', null::uuid) $$,
+  $$ values ('expired', 'No driver was chosen before the pickup time', null::uuid) $$,
   'the history shows that the system did it'
 );
 select is(private.expire_bookings(), 0, 'running it again changes nothing');
@@ -206,12 +198,6 @@ select is(
   (select count(*) from public.booking_status_history where booking_id = tests.id('now')), 1::bigint,
   'and adds nothing to the history'
 );
-select tests.login_admin();
-select throws_ok(
-  $$ select public.confirm_booking(tests.id('now'), 100) $$,
-  'PT404', null, 'an expired booking cannot be confirmed any more'
-);
-select tests.logout();
 
 -- The same moment in every time zone: 31 December, midnight in India.
 do $$

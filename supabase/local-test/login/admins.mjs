@@ -33,11 +33,11 @@ const enterCode = async (token, app, code = authenticatorCode(app.totp.secret)) 
 };
 const action = (name, values, token) => call('POST', `/rest/v1/rpc/${name}`, values, token);
 
-// Tries a real admin action. An admin gets as far as "no such booking", everyone else is refused before that.
+// Tries a real admin action. An admin gets as far as "no such complaint", everyone else is refused before that.
 const hasAdminRights = async (token) => {
-  const { body } = await action('confirm_booking', { booking_id: randomUUID(), fare: 100 }, token);
-  if (!['PT404', '42501'].includes(body?.code)) throw new Error(`Unexpected answer: ${JSON.stringify(body)}`);
-  return body.code === 'PT404';
+  const { body } = await action('decide_complaint', { complaint_id: randomUUID(), outcome: 'none' }, token);
+  if (!['PT409', '42501'].includes(body?.code)) throw new Error(`Unexpected answer: ${JSON.stringify(body)}`);
+  return body.code === 'PT409';
 };
 
 // The two commands from supabase/README.md, with the rights of the SQL editor in the dashboard.
@@ -112,7 +112,7 @@ try {
     answer.status === 200 && !(await hasAdminRights(thief)),
     answer,
   );
-  answer = await action('confirm_booking', {}, forge(thief, { aal: 'aal2' }));
+  answer = await action('decide_complaint', {}, forge(thief, { aal: 'aal2' }));
   check('a token edited to say "second step" is rejected', answer.status === 401, answer);
 
   // The admin removes the app, for example before changing phones ------------------------------

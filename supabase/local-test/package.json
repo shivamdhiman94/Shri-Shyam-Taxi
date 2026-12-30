@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node run.mjs",
     "test:protection": "node booking-protection.mjs",
-    "test:steps": "node steps-3-7.mjs"
+    "test:steps": "node steps-3-7.mjs",
+    "test:market": "node marketplace.mjs"
   },
   "engines": {
     "node": ">=20"

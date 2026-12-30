@@ -1,7 +1,8 @@
+import { hasDriver } from '../data/bookingRules';
 import type { Booking, Chat, ChatKind, Message } from '../types';
 import { action, check, newId } from './action';
 import { uploadPicture, type Picture } from './files';
-import { AppProblem, NO_CONNECTION, server } from './supabase';
+import { AppProblem, server } from './supabase';
 
 type ChatRow = {
   id: string;
@@ -42,23 +43,13 @@ export async function loadChat(id: string): Promise<Chat | null> {
   return row ? toChat(row) : null;
 }
 
-// "personId" is a person for an admin and a driver for a supplier.
+// "personId" is for admins, who write to anyone from support.
 export async function openChat(kind: ChatKind, bookingId?: string, personId?: string): Promise<string> {
   return action<string>('open_chat', { kind, booking_id: bookingId ?? null, person_id: personId ?? null });
 }
-// The chat about a booking: with the driver, with the supplier while the driver cannot read it, and with support while
-// nobody has the booking.
-export async function openBookingChat(booking: Booking, side: 'customer' | 'supplier' | 'driver'): Promise<string> {
-  if (!['assigned', 'on_trip'].includes(booking.status)) return openChat('support');
-  if (side === 'supplier') return openChat('customer_supplier', booking.id);
-  if (side === 'driver') return openChat('customer_driver', booking.id);
-  try {
-    if (booking.driver) return await openChat('customer_driver', booking.id);
-  } catch (error) {
-    if (!(error instanceof AppProblem) || error.message === NO_CONNECTION) throw error;
-  }
-  return openChat('customer_supplier', booking.id);
-}
+// The chat about a booking: between the customer and the driver, or with support while there is no driver.
+export const openBookingChat = (booking: Booking): Promise<string> =>
+  hasDriver(booking) ? openChat('customer_driver', booking.id) : openChat('support');
 export const markRead = (id: string) => action('mark_chat_read', { conversation_id: id });
 
 type MessageRow = {

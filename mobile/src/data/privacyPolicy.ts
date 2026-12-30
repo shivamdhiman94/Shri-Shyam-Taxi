@@ -13,11 +13,15 @@ export const privacyPolicy: { title: string; text: string }[] = [
   },
   {
     title: 'Your bookings',
-    text: 'We store the pickup and drop address, date, time, vehicle, your notes, the fare and the status. For payments we store the amount, the date, cash or UPI, and the UPI reference. The app never asks for your bank details, card or UPI PIN.',
+    text: 'We store the pickup and drop address, date, time, vehicle, your notes, the offers of drivers, the price and the status. For payments we store the amount, the date, the platform fee and the payment reference. The app never asks for your bank details, card or UPI PIN.',
   },
   {
-    title: 'Suppliers and drivers',
-    text: 'For suppliers we store the business name, city, vehicles and drivers. For drivers we store the name, mobile number, licence number, its last valid day and a photo. The supplier enters these.',
+    title: 'Drivers',
+    text: 'For drivers we store the name, city, licence number, its last valid day, the car with its number, a photo of the licence and of the car papers, and a photo of the driver if they add one. The driver enters these. Only our office sees the papers.',
+  },
+  {
+    title: 'Complaints',
+    text: 'If you report someone, we store what you write and what we decided. The other person does not see who reported them.',
   },
   {
     title: 'Location',
@@ -33,7 +37,7 @@ export const privacyPolicy: { title: string; text: string }[] = [
   },
   {
     title: 'Who sees your data',
-    text: 'Our office, to run your trips. The supplier and driver of your trip see your name and number only while the booking is with them. You see the name, number, photo and vehicle of your driver. We do not sell your data and show no advertising.',
+    text: 'Our office, to run your trips. Drivers see the places, time and notes of an open booking, but not your name or number. Only the driver you choose sees these, until the trip is paid. A customer sees the name, photo, vehicle type and number of trips of a driver with an offer, and the mobile number and car number after choosing them. We do not sell your data and show no advertising.',
   },
   {
     title: 'Companies that work for us',

@@ -9,13 +9,16 @@ import { Button } from '../components/Button';
 import { FormField } from '../components/FormField';
 import { Header } from '../components/Header';
 import { Line } from '../components/Line';
+import { Offers } from '../components/Offers';
 import { OwnTrip } from '../components/OwnTrip';
+import { PayCard } from '../components/PayCard';
 import { ReceivedTrip } from '../components/ReceivedTrip';
+import { ReportProblem } from '../components/ReportProblem';
 import { Route } from '../components/Route';
 import { SmallButton } from '../components/SmallButton';
 import { Status } from '../components/Status';
 import { useBack } from '../components/useBack';
-import { canCancel, isActive, momentText, rupees, shortPlace, statusLabel } from '../data/bookingRules';
+import { canCancel, hasDriver, isActive, momentText, rupees, shortPlace, statusLabel } from '../data/bookingRules';
 import { useEvery } from '../data/useLoad';
 import { vehicleName } from '../data/vehicles';
 import { C, F } from '../theme/colors';
@@ -23,7 +26,7 @@ import { styles } from '../theme/styles';
 import type { Account, BookingDetails } from '../types';
 
 type Props = {
-  // The signed-in person: the customer who made the booking, or the supplier or driver who got it.
+  // The signed-in person: the customer who made the booking, or the driver they chose.
   account: Account;
   bookingId: string;
   checkLogin: () => Promise<Restored>;
@@ -36,10 +39,11 @@ function headline({ own, status, driver, to }: BookingDetails) {
   if (!own) return shortPlace(to);
   const name = driver !== 'unknown' && driver?.name.split(' ')[0];
   return {
-    pending: 'We are setting your fare',
+    pending: 'Choose your driver',
     confirmed: 'Your trip is confirmed',
-    assigned: name ? `${name} is your driver` : 'Your trip is confirmed',
+    assigned: name ? `${name} is your driver` : 'Your driver is chosen',
     on_trip: 'You are on your way',
+    payment_due: 'Please pay for your trip',
     completed: 'Trip completed',
     cancelled: 'Trip cancelled',
     expired: 'Trip expired',
@@ -52,6 +56,8 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
   // The text of the reason, or nothing while the person does not want to cancel.
   const [reason, setReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Something is written in a part of this page.
+  const [writing, setWriting] = useState(false);
   const waiting = useRef(false);
   const open = useRef(true);
   useBack(onBack);
@@ -80,7 +86,7 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
   }, [bookingId]);
   // Not while the person types a reason: nothing should move then.
   useEvery(30, () => {
-    if (reason === null) void load(true);
+    if (reason === null && !writing) void load(true);
   });
 
   const cancel = async () => {
@@ -153,13 +159,13 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
           </View>
           <View style={s.fare}>
             <Text style={[styles.muted, { flexShrink: 1 }]}>
-              {booking.fare !== null && booking.own && isActive(booking) ? 'Pay by cash or UPI' : 'Fare'}
+              {booking.fare !== null && booking.own && isActive(booking) ? 'Pay in the app after the trip' : 'Price'}
             </Text>
             <Text style={booking.fare !== null ? s.amount : s.value}>
               {booking.fare !== null
                 ? rupees(booking.fare)
                 : booking.status === 'pending'
-                  ? 'After confirmation'
+                  ? 'Drivers send you their price'
                   : 'Not set'}
             </Text>
           </View>
@@ -167,12 +173,19 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
           {!booking.own && (
             <ReceivedTrip
               booking={booking}
-              role={account.role}
               onChanged={() => void load(true)}
               onChat={() => onChat(booking)}
+              onGivenBack={onBack}
+              onWriting={setWriting}
             />
           )}
-          {booking.own && isActive(booking) && (
+          {booking.own && booking.status === 'pending' && (
+            <Offers bookingId={booking.id} onChosen={() => void load(true)} />
+          )}
+          {booking.own && booking.status === 'payment_due' && (
+            <PayCard booking={booking} onPaid={() => void load(true)} />
+          )}
+          {booking.own && hasDriver(booking) && (
             <View style={[styles.card, s.card, { overflow: 'hidden' }]}>
               <AssignedDriver driver={booking.driver} />
               {booking.driver !== null && booking.driver !== 'unknown' && booking.driver.model && (
@@ -180,19 +193,15 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
               )}
               <View style={s.chat}>
                 <SmallButton
-                  title={booking.driver ? 'Chat' : 'Chat with Support'}
+                  title="Chat"
                   icon="ion:chatbubble-ellipses"
                   onPress={() => onChat(booking)}
                 />
               </View>
-              {booking.driver !== null && (
-                <Image source={require('../../assets/app/car.png')} style={s.car} resizeMode="contain" />
-              )}
+              <Image source={require('../../assets/app/car.png')} style={s.car} resizeMode="contain" />
             </View>
           )}
-          {booking.own && ['assigned', 'on_trip'].includes(booking.status) && (
-            <OwnTrip booking={booking} />
-          )}
+          {booking.own && hasDriver(booking) && <OwnTrip booking={booking} />}
 
           <Text style={[styles.sectionTitle, s.title]}>Status History</Text>
           <View style={[styles.card, s.card, { marginTop: 0 }]}>
@@ -201,12 +210,22 @@ export function BookingDetailsScreen({ account, bookingId, checkLogin, onChat, o
                 <Text style={s.value}>{statusLabel[status]}</Text>
                 <Text style={styles.muted}>{momentText(at)}</Text>
                 {fare !== null && fare !== all[i - 1]?.fare && (
-                  <Text style={[styles.muted, { marginTop: 4 }]}>Fare: {rupees(fare)}</Text>
+                  <Text style={[styles.muted, { marginTop: 4 }]}>Price: {rupees(fare)}</Text>
                 )}
                 {note && <Text style={[styles.muted, { marginTop: 4 }]}>{note}</Text>}
               </View>
             ))}
           </View>
+
+          {/* Also about a driver who gave the trip back. */}
+          {booking.history.some(({ status }) => status === 'assigned') && (
+            <ReportProblem
+              bookingId={booking.id}
+              me={account.id}
+              about={booking.own ? 'driver' : 'customer'}
+              onWriting={setWriting}
+            />
+          )}
 
           {booking.own &&
             canCancel(booking) &&

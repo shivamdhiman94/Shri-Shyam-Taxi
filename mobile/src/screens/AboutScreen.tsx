@@ -23,7 +23,7 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
       <Text style={s.tagline}>Travel Safe • Travel Smart</Text>
       <Text style={s.text}>
         Shri Shyam Taxi is a trusted taxi booking platform in Dehradun, providing safe, reliable and
-        affordable travel services for both customers and taxi suppliers.
+        affordable travel services for both customers and drivers.
       </Text>
       {points.map((point) => (
         <View key={point.label} style={s.point}>

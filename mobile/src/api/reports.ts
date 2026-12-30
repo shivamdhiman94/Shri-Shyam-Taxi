@@ -15,11 +15,11 @@ export type ExportRow = {
   drop_address: string;
   pickup_at: string;
   return_at: string | null;
-  supplier: string | null;
   driver: string | null;
   fare: number | null;
-  received_cash: number;
-  received_upi: number;
+  paid: number;
+  platform_fee: number;
+  driver_amount: number;
 };
 // The server answers at most 1000 lines at once.
 export async function loadExport(from: string, to: string): Promise<ExportRow[]> {

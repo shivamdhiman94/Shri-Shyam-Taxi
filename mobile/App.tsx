@@ -13,7 +13,7 @@ import {
   Text,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { saveApplication, savePersonalInformation } from './src/api/account';
+import { savePersonalInformation } from './src/api/account';
 import { action, Refused } from './src/api/action';
 import { postBooking } from './src/api/bookings';
 import { openBookingChat, openChat } from './src/api/chat';
@@ -32,7 +32,7 @@ import {
 } from './src/auth/auth';
 import { BottomNav, NAV_SPACE } from './src/components/BottomNav';
 import { Button } from './src/components/Button';
-import { DriverCard, InviteCards } from './src/components/HomeCards';
+import { DriverCard } from './src/components/HomeCards';
 import { Notice as ListNotice } from './src/components/Notice';
 import { useBack } from './src/components/useBack';
 import { emptyForm, fromIndianTime, momentText, noFilter, rupees } from './src/data/bookingRules';
@@ -50,17 +50,17 @@ import { CodeSetupScreen } from './src/screens/CodeSetupScreen';
 import { ConversationScreen } from './src/screens/ConversationScreen';
 import { CreateBookingScreen } from './src/screens/CreateBookingScreen';
 import { DeleteAccountScreen } from './src/screens/DeleteAccountScreen';
-import { DriversScreen } from './src/screens/DriversScreen';
+import { DriverAccountScreen } from './src/screens/DriverAccountScreen';
 import { InfoScreen, type InfoPage } from './src/screens/InfoScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { MarketScreen, type Stat } from './src/screens/MarketScreen';
 import { EarningsScreen, TransactionsScreen } from './src/screens/MoneyScreens';
 import { MyBookingsScreen } from './src/screens/MyBookingsScreen';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
+import { OfferScreen } from './src/screens/OfferScreen';
+import { OpenBookingsScreen } from './src/screens/OpenBookingsScreen';
 import { PersonalInformationScreen } from './src/screens/PersonalInformationScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
-import { SupplierApplicationScreen } from './src/screens/SupplierApplicationScreen';
-import { VehiclesScreen } from './src/screens/VehiclesScreen';
 import { C } from './src/theme/colors';
 import { styles } from './src/theme/styles';
 import type {
@@ -130,6 +130,8 @@ function Main() {
   if (screen === 'home' && account && (fontsLoaded || fontError)) {
     return (
       <Home
+        // Starts again when the person becomes a driver, or is one no longer.
+        key={account.role}
         account={account}
         refresh={refresh}
         onLogout={() => {
@@ -164,32 +166,31 @@ function Main() {
 const RECENT = 20;
 // A page on top of the tabs. They lie on top of each other, so "back" returns to the one before.
 type Page =
-  | { name: 'About' | 'Personal' | 'Supplier' | 'Notifications' | InfoPage }
-  | { name: 'Drivers' | 'Vehicles' | 'Transactions' | 'Earnings' | 'Codes' | 'Delete Account' }
-  | { name: 'Details' | 'Chat'; id: string }
+  | { name: 'About' | 'Personal' | 'Driver' | 'Notifications' | InfoPage }
+  | { name: 'Transactions' | 'Earnings' | 'Codes' | 'Delete Account' }
+  // "Offer" is an open booking for a driver, "Details" a booking that is theirs.
+  | { name: 'Details' | 'Offer' | 'Chat'; id: string }
   | { name: 'Admin'; first?: { name: 'Booking' | 'Chat'; id: string } };
 
 // The three numbers at the top of the first screen.
 function statsOf(role: Role, data: Dashboard | null): Stat[] {
   const count = (value: number | null | undefined) => (value === null || value === undefined ? '–' : String(value));
-  if (role === 'supplier') {
-    return [
-      { icon: 'car', value: count(data?.active), label: 'Active Bookings' },
-      { icon: 'currency-inr', value: data ? rupees(data.month_fares ?? 0) : '–', label: 'Fares This Month' },
-      { icon: 'car', value: count(data?.vehicles), label: 'Vehicles' },
-    ];
-  }
   if (role === 'driver') {
     return [
-      { icon: 'car', value: count(data?.active), label: 'Active Trips' },
-      { icon: 'calendar-month', value: count(data?.month_completed), label: 'This Month' },
+      { icon: 'clipboard-text', value: count(data?.open), label: 'Open Bookings' },
+      { icon: 'currency-inr', value: data ? rupees(data.month_earned ?? 0) : '–', label: 'Earned This Month' },
       { icon: 'check-circle', value: count(data?.completed), label: 'Completed' },
     ];
   }
+  if (role === 'admin') {
+    return [
+      { icon: 'account', value: count(data?.applications), label: 'Drivers to Check' },
+      { icon: 'information', value: count(data?.complaints), label: 'Complaints' },
+      { icon: 'car', value: count(data?.active), label: 'Active Bookings' },
+    ];
+  }
   return [
-    role === 'admin'
-      ? { icon: 'clock-time-four', value: count(data?.pending), label: 'Pending' }
-      : { icon: 'clipboard-text', value: count(data?.total), label: 'All Bookings' },
+    { icon: 'clipboard-text', value: count(data?.total), label: 'All Bookings' },
     { icon: 'car', value: count(data?.active), label: 'Active Bookings' },
     { icon: 'check-circle', value: count(data?.completed), label: 'Completed' },
   ];
@@ -202,8 +203,8 @@ function Home({ account, refresh, onLogout }: HomeProps) {
   const [pages, setPages] = useState<Page[]>([]);
   const page = pages.at(-1);
   const { bottom } = useSafeAreaInsets();
-  // Suppliers and drivers work with the bookings they get, everyone else with those they make.
-  const works = account.role === 'supplier' || account.role === 'driver';
+  // Drivers work with the bookings they get, everyone else with those they make.
+  const works = account.role === 'driver';
   const [form, setForm] = useState<BookingForm>(emptyForm);
   const [posting, setPosting] = useState(false);
   const recent = useBookings(account.id, refresh, works);
@@ -213,7 +214,7 @@ function Home({ account, refresh, onLogout }: HomeProps) {
   const [filtering, setFiltering] = useState(false);
   const [bookingTab, setBookingTab] = useState<BookingTab>(works ? 'Booking Received' : 'Booking Posted');
   const list = bookingTab === 'Booking Posted' ? mine : received;
-  const [chatTab, setChatTab] = useState<ChatTab>('Posted');
+  const [chatTab, setChatTab] = useState<ChatTab>(account.role === 'customer' ? 'Posted' : 'Received');
   const numbers = useLoad(loadMyDashboard, account.role);
   const { run } = useAction();
   const [unread, setUnread] = useState(0);
@@ -293,10 +294,8 @@ function Home({ account, refresh, onLogout }: HomeProps) {
     show(
       account.role === 'admin' && !own ? { name: 'Admin', first: { name: 'Booking', id } } : { name: 'Details', id },
     );
-  const chatAbout = (booking: Booking) => {
-    const side = booking.own ? 'customer' : account.role === 'driver' ? 'driver' : 'supplier';
-    void run('Chat not opened', () => openBookingChat(booking, side), (id) => show({ name: 'Chat', id }));
-  };
+  const chatAbout = (booking: Booking) =>
+    void run('Chat not opened', () => openBookingChat(booking), (id) => show({ name: 'Chat', id }));
   const chatWithSupport = () =>
     void run('Chat not opened', () => openChat('support'), (id) => show({ name: 'Chat', id }));
 
@@ -314,7 +313,7 @@ function Home({ account, refresh, onLogout }: HomeProps) {
       if (chatId) show({ name: 'Admin', first: { name: 'Chat', id: chatId } });
       else show({ name: 'Admin', first: bookingId ? { name: 'Booking', id: bookingId } : undefined });
     } else if (chatId) show({ name: 'Chat', id: chatId });
-    else if (bookingId) show({ name: 'Details', id: bookingId });
+    else if (bookingId) show({ name: works ? 'Offer' : 'Details', id: bookingId });
   };
   const tapped = useRef<(id: string) => void>(() => undefined);
   tapped.current = (id) =>
@@ -355,7 +354,7 @@ function Home({ account, refresh, onLogout }: HomeProps) {
       Alert.alert(
         'Booking posted',
         `Your booking ID is ${number}.\n\n${form.pickup.trim()} to ${form.drop.trim()}\n` +
-          `${pickup}\n${form.trip}, ${vehicleName(form.vehicle)}\n\nThe fare is set when we confirm it.`,
+          `${pickup}\n${form.trip}, ${vehicleName(form.vehicle)}\n\nDrivers now send you their price. You get a message for each offer.`,
       );
     } catch (error) {
       if (!open.current) return;
@@ -402,14 +401,6 @@ function Home({ account, refresh, onLogout }: HomeProps) {
               <AboutScreen onBack={back} />
             ) : page?.name === 'Notifications' ? (
               <NotificationsScreen profileId={account.id} onOpen={openNotice} onBack={back} />
-            ) : page?.name === 'Drivers' ? (
-              <DriversScreen
-                supplierId={account.id}
-                onOpenChat={(id) => show({ name: 'Chat', id })}
-                onBack={back}
-              />
-            ) : page?.name === 'Vehicles' ? (
-              <VehiclesScreen supplierId={account.id} onBack={back} />
             ) : page?.name === 'Transactions' ? (
               <TransactionsScreen onBack={back} />
             ) : page?.name === 'Earnings' ? (
@@ -432,12 +423,17 @@ function Home({ account, refresh, onLogout }: HomeProps) {
                 onSave={(name, city) => change(savePersonalInformation(account.id, name, city))}
                 onBack={back}
               />
-            ) : page?.name === 'Supplier' ? (
-              // Starts again with the saved text when the application is sent or its status changes.
-              <SupplierApplicationScreen
-                key={account.application?.status ?? 'none'}
+            ) : page?.name === 'Driver' ? (
+              <DriverAccountScreen
                 account={account}
-                onSend={(businessName, city) => change(saveApplication(account, businessName, city))}
+                onSent={() => void refresh().catch(() => undefined)}
+                onBack={back}
+              />
+            ) : page?.name === 'Offer' ? (
+              <OfferScreen
+                bookingId={page.id}
+                // Perhaps the customer chose this driver. Then it is a trip now.
+                onClosed={() => setPages((now) => [...now.slice(0, -1), { name: 'Details', id: page.id }])}
                 onBack={back}
               />
             ) : page?.name === 'Details' ? (
@@ -482,6 +478,7 @@ function Home({ account, refresh, onLogout }: HomeProps) {
                     onOpen={openDetails}
                     onViewAll={() => showBookings(noFilter)}
                     onCreate={onCreate}
+                    onFind={works ? () => setTab('Post') : undefined}
                   >
                     {account.role === 'driver' && typeof numbers.data?.available === 'boolean' && (
                       <DriverCard
@@ -490,7 +487,6 @@ function Home({ account, refresh, onLogout }: HomeProps) {
                         onOpen={(id) => openDetails({ id, own: false })}
                       />
                     )}
-                    {account.role === 'customer' && <InviteCards onAccepted={() => void refresh()} />}
                   </MarketScreen>
                 )}
                 {tab === 'My Bookings' && (
@@ -501,6 +497,7 @@ function Home({ account, refresh, onLogout }: HomeProps) {
                     setFilter={setFilter}
                     filtering={filtering}
                     setFiltering={setFiltering}
+                    works={works}
                     bookingTab={bookingTab}
                     setBookingTab={setBookingTab}
                     onOpen={openDetails}
@@ -508,7 +505,8 @@ function Home({ account, refresh, onLogout }: HomeProps) {
                     onCreate={onCreate}
                   />
                 )}
-                {tab === 'Post' && (
+                {tab === 'Post' && works && <OpenBookingsScreen onOpen={(id) => show({ name: 'Offer', id })} />}
+                {tab === 'Post' && !works && (
                   <CreateBookingScreen
                     account={account}
                     form={form}
@@ -532,8 +530,8 @@ function Home({ account, refresh, onLogout }: HomeProps) {
                   <ProfileScreen
                     account={account}
                     onPersonal={() => show({ name: 'Personal' })}
-                    onSupplier={() => {
-                      show({ name: 'Supplier' });
+                    onDriver={() => {
+                      show({ name: 'Driver' });
                       // It may have been approved since the app opened.
                       refresh().catch(() => undefined);
                     }}
@@ -548,7 +546,7 @@ function Home({ account, refresh, onLogout }: HomeProps) {
           </ScrollView>
         )}
       </KeyboardAvoidingView>
-      {!page && <BottomNav tab={tab} onChange={setTab} />}
+      {!page && <BottomNav tab={tab} driver={works} onChange={setTab} />}
     </SafeAreaView>
   );
 }

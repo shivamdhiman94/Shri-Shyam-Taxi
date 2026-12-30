@@ -6,7 +6,11 @@ export type Picture = { uri: string; type: string };
 
 const TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 // The storage on the server checks type and size again.
-const MAX_BYTES = { 'chat-images': 5 * 1024 * 1024, 'driver-photos': 3 * 1024 * 1024 };
+const MAX_BYTES = {
+  'chat-images': 5 * 1024 * 1024,
+  'driver-photos': 3 * 1024 * 1024,
+  'driver-papers': 5 * 1024 * 1024,
+};
 export type Folder = keyof typeof MAX_BYTES;
 
 // Lets the person choose one picture. The phone shows only the chosen one to the app.

@@ -33,7 +33,7 @@ export function OwnTrip({ booking }: { booking: BookingDetails }) {
       <View style={[styles.card, s.card]}>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ flex: 1 }}>
-            <Line label="Supplier" value={progress.supplierName} />
+            {contacts?.driverName && <Line label="Driver" value={contacts.driverName} />}
             {contacts?.driverPhone && <Line label="Driver Number" value={contacts.driverPhone.replace('+91', '')} />}
           </View>
           {progress.driverPhoto && (
@@ -62,7 +62,7 @@ export function OwnTrip({ booking }: { booking: BookingDetails }) {
           </View>
         )}
       </View>
-      {progress.arrivingAt && <LiveLocation bookingId={booking.id} />}
+      {progress.arrivingAt && booking.status !== 'payment_due' && <LiveLocation bookingId={booking.id} />}
     </>
   );
 }

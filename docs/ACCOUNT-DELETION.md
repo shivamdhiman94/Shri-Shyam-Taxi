@@ -17,8 +17,7 @@ does.
 | Chats with both sides, pictures, notifications, phone address for push | Deleted |
 | Pickup and drop address, notes, reasons and payment notes of their bookings | Deleted |
 | Booking number, date, vehicle, status, fare, payments with the UPI reference | Stay, for the accounts |
-| Driver: licence, photo, number | Deleted. The supplier no longer sees the driver |
-| Supplier: business name and the drivers they entered | Deleted. Vehicles stay with their registration number, but not active |
+| Driver: licence, papers, photo, number, open offers | Deleted. The car stays with its registration number, but not active |
 
 - **Open bookings and trips come first.** They must be finished, cancelled or given to someone else.
 - **Unpaid trips do not stop it.** The booking then stays unpaid, and nobody can call the person any more.

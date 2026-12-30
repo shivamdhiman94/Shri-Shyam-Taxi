@@ -14,26 +14,32 @@ const SUPPORT = '8433062980';
 const pages: Record<InfoPage, { title: string; text: string }[]> = {
   'Rules & Regulations': [
     { title: 'Booking', text: 'You can book up to one year ahead, and have 5 open bookings at the same time.' },
-    { title: 'Fare', text: 'Our office sets the fare when it confirms your booking. You see it in the app before the trip.' },
+    { title: 'Price', text: 'Drivers offer a price for your trip. You choose one of them, and this price stays.' },
+    { title: 'Payment', text: 'You pay in the app when the trip has ended. Please do not pay the driver directly.' },
+    { title: 'Platform fee', text: '₹40 of each completed trip stay with us, the rest is for the driver. There is no extra charge.' },
     { title: 'Cancelling', text: 'You can cancel until the trip starts. Please tell us the reason.' },
-    { title: 'Expired bookings', text: 'A booking that was not confirmed before the pickup time expires.' },
+    { title: 'Expired bookings', text: 'A booking without a chosen driver expires at the pickup time.' },
     {
       title: 'Your number',
-      text: 'The supplier and the driver of your trip see your name and number only while the booking is open.',
+      text: 'Only the driver you choose gets your name and number, and only until the trip is paid.',
     },
+    { title: 'Behaviour', text: 'You can report a driver or a customer in the booking. Our office can warn or block people.' },
   ],
   'App Tutorials': [
     { title: '1. Post a booking', text: 'Tap the plus button, choose the vehicle, enter both places, the date and the time.' },
-    { title: '2. Wait for the confirmation', text: 'Our office checks the booking and sets the fare. You get a notification.' },
-    { title: '3. Your driver', text: 'Open the booking to see the driver, the vehicle and the progress. You can call or chat.' },
+    { title: '2. Choose a driver', text: 'You get a message for each offer. Open the booking, compare the drivers and choose one.' },
+    { title: '3. Your driver', text: 'You both get the number of the other. You can call or chat, and see the progress.' },
     { title: '4. Live location', text: 'When the driver is on the way and shares the location, you can open it on a map.' },
-    { title: '5. Pay', text: 'Pay the driver in cash or by UPI.' },
-    { title: 'For suppliers', text: 'Add your drivers and vehicles in your profile. Assigned trips are under Booking Received.' },
+    { title: '5. Pay', text: 'When the trip has ended, open the booking and pay in the app.' },
+    {
+      title: 'For drivers',
+      text: 'Tap "Become a driver" in your profile and send your licence and car papers. When we have checked them, open Find, choose a booking and offer your price.',
+    },
   ],
   'Payment Methods': [
-    { title: 'Cash', text: 'Pay the driver or the supplier of your trip.' },
-    { title: 'UPI', text: 'Pay the driver or the supplier directly from your UPI app.' },
-    { title: 'Good to know', text: 'This app does not take payments itself. When our office has recorded your payment, you see it under Transactions.' },
+    { title: 'In the app', text: 'You pay for a trip only in this app, after the trip has ended.' },
+    { title: 'Not directly', text: 'Please do not give the driver money. We cannot help with money that was not paid in the app.' },
+    { title: 'Good to know', text: 'We are still setting up the online payment. You see your payments under Transactions.' },
   ],
   'Help & Support': [
     { title: 'Call us', text: SUPPORT },

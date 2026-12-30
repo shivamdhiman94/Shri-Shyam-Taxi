@@ -13,16 +13,22 @@ const tabs: { tab: Tab; name: string; icon: IconName }[] = [
   { tab: 'Profile', name: 'Profile', icon: 'account-outline' },
 ];
 
+// Drivers look for bookings instead of making them.
+const find: (typeof tabs)[number] = { tab: 'Post', name: 'Find', icon: 'ion:search-outline' };
+
 const HEIGHT = 66;
 const GAP = 14;
 // The bar lies over the screen, so the content ends this much higher.
 export const NAV_SPACE = HEIGHT + GAP + 24;
 
-export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
+type Props = { tab: Tab; driver: boolean; onChange: (tab: Tab) => void };
+
+export function BottomNav({ tab, driver, onChange }: Props) {
   const { bottom } = useSafeAreaInsets();
   return (
     <View style={[s.bar, { bottom: bottom + GAP }]}>
-      {tabs.map((item) => {
+      {tabs.map((one) => {
+        const item = driver && one.tab === 'Post' ? find : one;
         const on = item.tab === tab;
         return (
           <Pressable

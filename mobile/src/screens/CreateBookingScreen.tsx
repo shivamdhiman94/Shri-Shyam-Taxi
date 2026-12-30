@@ -131,7 +131,7 @@ export function CreateBookingScreen({ account, form, setForm, busy, onPost, onAd
         placeholder="Anything we should know"
         maxLength={500}
       />
-      <Text style={[styles.muted, { textAlign: 'center', marginTop: 20 }]}>We confirm your fare after you book</Text>
+      <Text style={[styles.muted, { textAlign: 'center', marginTop: 20 }]}>Drivers send you their price. You choose one.</Text>
       <Button title={busy ? 'Posting...' : 'Post Booking'} arrow={!busy} onPress={post} />
     </>
   );

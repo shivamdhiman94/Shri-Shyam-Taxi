@@ -3,14 +3,15 @@ import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
 import { Icon } from './Icon';
 
-type Props = TextInputProps & { label: string; locked?: boolean };
+// "inCard" makes the field darker, because a card has the same colour as a field.
+type Props = TextInputProps & { label: string; locked?: boolean; inCard?: boolean };
 
 // A label with a line to type in. A locked field shows a value that cannot be changed.
-export function FormField({ label, locked = false, ...props }: Props) {
+export function FormField({ label, locked = false, inCard = false, ...props }: Props) {
   return (
     <View style={{ marginTop: 16 }}>
       <Text style={s.label}>{label}</Text>
-      <View style={[styles.card, s.box]}>
+      <View style={[styles.card, s.box, inCard && { backgroundColor: C.bg }]}>
         <TextInput
           accessibilityLabel={label}
           accessibilityState={{ disabled: locked }}

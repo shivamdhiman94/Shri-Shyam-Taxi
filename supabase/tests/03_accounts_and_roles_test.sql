@@ -73,18 +73,6 @@ select is(tests.rows($$ select 1 from public.bookings $$), 0::bigint, 'and sees 
 select tests.login('admin');
 select is(public.my_role(), 'admin', 'the app can recognise an admin account');
 select throws_ok(
-  $$ select public.confirm_booking(tests.id('a_pending'), 1000) $$,
-  '42501', null, 'but admin actions are refused before the second sign-in step'
-);
-select is(
-  tests.rows($$ update public.bookings set fare_amount = 1 $$),
-  0::bigint, 'and so are admin edits to bookings'
-);
-select is(
-  tests.rows($$ update public.suppliers set status = 'approved' $$),
-  0::bigint, 'and to suppliers'
-);
-select throws_ok(
   $$ insert into public.payments (booking_id, amount, method) values (tests.id('a_assigned'), 1, 'cash') $$,
   '42501', null, 'and to payments'
 );
@@ -136,14 +124,14 @@ declare
   v_allowed text := '';
 begin
   foreach v_sql in array array[
-    $q$ select public.confirm_booking(tests.id('a_pending'), 1000) $q$,
-    $q$ select public.assign_booking(tests.id('b_confirmed'), tests.id('supplier_one')) $q$,
-    $q$ select public.unassign_booking(tests.id('a_assigned')) $q$,
-    $q$ select public.set_trip_crew(tests.id('a_assigned'), tests.id('drv_spare'), tests.id('car_one')) $q$,
+    $q$ select public.choose_offer((select id from public.booking_offers limit 1), 2500) $q$,
+    $q$ select public.make_offer(tests.id('b_open'), 1000) $q$,
+    $q$ select public.give_back_trip(tests.id('a_assigned'), 'x') $q$,
     $q$ select public.start_trip(tests.id('a_assigned')) $q$,
-    $q$ select public.complete_trip(tests.id('a_assigned')) $q$,
+    $q$ select public.end_trip(tests.id('a_assigned')) $q$,
+    $q$ select public.report_problem(tests.id('a_assigned'), 'late') $q$,
+    $q$ select public.apply_as_driver('N', 'C', 'L', '2099-01-01', 'sedan', 'TS1', 'M', 'a', 'b') $q$,
     $q$ select public.cancel_booking(tests.id('a_pending')) $q$,
-    $q$ select public.accept_driver_invite(tests.id('drv_spare')) $q$,
     $q$ select public.register_push_token('test-token-new-phone', 'android') $q$,
     $q$ insert into public.bookings (trip_type, vehicle_type_id, pickup_address, drop_address, pickup_at)
         values ('one_way', 'sedan', 'From', 'To', now() + interval '1 day') $q$,
@@ -194,127 +182,33 @@ $$;
 select is(tests.not_refused(), '', 'a sign-in that names no person is refused every action');
 select tests.logout();
 
--- Becoming a supplier -----------------------------------------------------------------------------
+-- Becoming a driver, past the action for it (that one is tested in 20_marketplace_test.sql) ------------------------
 
-select tests.login('customer_a');
-select throws_ok(
-  $$ insert into public.suppliers (business_name, city, status) values ('A Cabs', 'Agra', 'approved') $$,
-  '42501', null, 'nobody can apply as an already approved supplier'
-);
-select throws_ok(
-  $$ insert into public.suppliers (id, business_name, city) values (tests.id('customer_b'), 'A Cabs', 'Agra') $$,
-  '42501', null, 'nobody can apply on behalf of someone else'
-);
-select results_eq(
-  $$ insert into public.suppliers (business_name, city) values ('A Cabs', 'Agra') returning id, status::text $$,
-  $$ values (tests.id('customer_a'), 'pending') $$,
-  'a customer can apply, and the application waits for an admin'
-);
-select throws_ok(
-  $$ update public.suppliers set status = 'approved' where id = tests.id('customer_a') $$,
-  '42501', null, 'an applicant cannot approve themselves'
-);
-select is(
-  tests.rows($$ update public.suppliers set city = 'Mathura' where id = tests.id('customer_a') $$),
-  1::bigint, 'an applicant can correct a pending application'
-);
+select tests.login('driver_new');
 select is(public.my_role(), 'customer', 'an applicant is still a customer');
-select throws_ok(
-  $$ insert into public.drivers (full_name, phone) values ('Some Driver', '+911000000055') $$,
-  '42501', null, 'an applicant cannot add drivers'
-);
-select throws_ok(
-  $$ insert into public.vehicles (vehicle_type_id, registration_number) values ('sedan', 'TS01AA0009') $$,
-  '42501', null, 'an applicant cannot add vehicles'
-);
+select throws_ok(sql, '42501', null, 'not by hand: ' || sql) from (values
+  ($$ insert into public.suppliers (business_name, city, status) values ('A Cabs', 'Agra', 'approved') $$),
+  ($$ insert into public.suppliers (id, business_name, city) values (tests.id('customer_b'), 'A Cabs', 'Agra') $$),
+  ($$ update public.suppliers set status = 'approved' where id = tests.id('driver_new') $$),
+  ($$ update public.drivers set license_number = 'X' $$),
+  ($$ insert into public.vehicles (vehicle_type_id, registration_number) values ('sedan', 'TS01AA0009') $$)
+) as x (sql);
 
-select tests.login_admin();
-select is(
-  tests.rows($$ update public.suppliers set status = 'approved' where id = tests.id('customer_a') $$),
-  1::bigint, 'an admin can approve the application'
-);
-select tests.login('customer_a');
-select is(public.my_role(), 'supplier', 'approval makes the person a supplier');
-select is(
-  tests.rows($$ update public.suppliers set business_name = 'Other Name' where id = tests.id('customer_a') $$),
-  0::bigint, 'an approved supplier cannot change the details that were approved'
-);
-
-select tests.login_admin();
-select tests.rows($$ update public.suppliers set status = 'rejected' where id = tests.id('supplier_new') $$);
-select tests.login('supplier_new');
-select is(
-  tests.rows($$ update public.suppliers set status = 'pending' where id = tests.id('supplier_new') $$),
-  0::bigint, 'a rejected applicant cannot reopen the application'
-);
-select tests.logout();
-
--- Becoming a driver -------------------------------------------------------------------------------
-
--- Supplier one enters the numbers of customer B and of supplier two as drivers.
-insert into public.drivers (id, supplier_id, full_name, phone) values
-  (tests.id('drv_invites_b'), tests.id('supplier_one'), 'Invited B', '+911000000002'),
-  (tests.id('drv_invites_two'), tests.id('supplier_one'), 'Invited Two', '+911000000012');
-
-select tests.login('customer_a');
-select throws_ok(
-  $$ select public.accept_driver_invite(tests.id('drv_invites_b')) $$,
-  'PT404', null, 'an invite cannot be accepted from another phone number'
-);
-
-select tests.login('supplier_two');
-select is_empty($$ select * from public.my_driver_invites() $$, 'a supplier is not offered driver invites');
-select throws_ok(
-  $$ select public.accept_driver_invite(tests.id('drv_invites_two')) $$,
-  'PT404', null, 'a supplier cannot be turned into a driver'
-);
-
-select tests.login('customer_b');
-select is(public.my_role(), 'customer', 'being invited changes nothing until the person accepts');
-select results_eq(
-  $$ select driver_id, supplier_name from public.my_driver_invites() $$,
-  $$ values (tests.id('drv_invites_b'), 'Supplier One Cabs') $$,
-  'the invited person sees who invited them'
-);
-select lives_ok($$ select public.accept_driver_invite(tests.id('drv_invites_b')) $$, 'and can accept');
-select is(public.my_role(), 'driver', 'accepting makes the person a driver');
+select tests.login('driver_one');
+select is(public.my_role(), 'driver', 'an approved driver is a driver');
 select throws_ok(
   $$ insert into public.bookings (trip_type, vehicle_type_id, pickup_address, drop_address, pickup_at)
      values ('one_way', 'sedan', 'From', 'To', now() + interval '1 day') $$,
   '42501', null, 'a driver cannot post bookings'
 );
-
-select tests.login('supplier_one');
-select tests.rows($$ update public.drivers set is_active = false where id = tests.id('drv_invites_b') $$);
-select tests.login('customer_b');
-select is(public.my_role(), 'customer', 'removing the driver makes the person a customer again');
 select tests.logout();
-
-update public.drivers set profile_id = null where id = tests.id('drv_invites_b');
-select tests.login('customer_b');
-select is_empty($$ select * from public.my_driver_invites() $$, 'an invite that was switched off is no longer offered');
-select tests.logout();
-
-update public.drivers set is_active = true where id = tests.id('drv_invites_b');
-update public.suppliers set status = 'suspended' where id = tests.id('supplier_one');
-select tests.login('customer_b');
-select is_empty($$ select * from public.my_driver_invites() $$, 'nor is an invite from a suspended supplier');
-select tests.logout();
-update public.suppliers set status = 'approved' where id = tests.id('supplier_one');
 
 -- Driver one gives up their phone number, and the mobile company later gives it to customer B.
 update auth.users set phone = '911000000088' where id = tests.id('driver_one');
 update auth.users set phone = '911000000021' where id = tests.id('customer_b');
 select tests.login('customer_b');
-select is(public.my_role(), 'customer', 'customer B could still accept an invite');
-select is_empty(
-  $$ select * from public.my_driver_invites() $$,
-  'someone who gets a driver''s old phone number is not offered that driver''s record'
-);
-select throws_ok(
-  $$ select public.accept_driver_invite(tests.id('drv_one')) $$,
-  'PT404', null, 'and cannot take it over'
-);
+select is(public.my_role(), 'customer', 'the next owner of a number does not get the driver account');
+select is(tests.rows('select 1 from public.drivers'), 0::bigint, 'and does not see it');
 
 select * from finish();
 rollback;

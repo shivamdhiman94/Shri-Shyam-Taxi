@@ -62,7 +62,7 @@ select bag_eq(
     select policyname from pg_policies where concat(qual, with_check) ~ 'admins'
   $$,
   $$ values ('is_admin'), ('my_role'), ('admin_dashboard'), ('notify_admins'), ('notify_message'),
-    ('delete_my_account') $$,
+    ('delete_my_account'), ('apply_as_driver') $$,
   'only is_admin() decides. The others show the right screens, count customers, find who gets a notification and keep the '
     || 'accounts of admins'
 );

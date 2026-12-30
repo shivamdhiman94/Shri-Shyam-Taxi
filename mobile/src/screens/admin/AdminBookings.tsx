@@ -80,9 +80,9 @@ export function AdminBookings({ filter, setFilter, onOpen, onBack }: Props) {
             </Text>
             <Text style={s.fare}>{booking.fare === null ? 'No fare yet' : rupees(booking.fare)}</Text>
           </View>
-          {booking.supplier && (
+          {booking.driver && (
             <Text style={[styles.muted, { marginTop: 4 }]}>
-              {[booking.supplier, booking.driver, booking.car].filter(Boolean).join(' • ')}
+              {[booking.driver, booking.car].filter(Boolean).join(' • ')}
             </Text>
           )}
         </Pressable>

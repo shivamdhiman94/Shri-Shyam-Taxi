@@ -1,5 +1,5 @@
 import { StyleSheet, Switch, Text, View } from 'react-native';
-import { acceptInvite, loadInvites, loadRunningTrip, setAvailable } from '../api/trips';
+import { loadRunningTrip, setAvailable } from '../api/trips';
 import { stopSharing, useSharing } from '../data/sharing';
 import { useAction } from '../data/useAction';
 import { useEvery, useLoad } from '../data/useLoad';
@@ -29,7 +29,7 @@ export function DriverCard({ available, onChanged, onOpen }: DriverProps) {
       <View style={s.row}>
         <View style={{ flex: 1 }}>
           <Text style={s.title}>{available ? 'You are on duty' : 'You are off duty'}</Text>
-          <Text style={styles.muted}>{available ? 'You can get new trips.' : 'You get no new trips.'}</Text>
+          <Text style={styles.muted}>{available ? 'Customers can choose you.' : 'Customers do not see your offers.'}</Text>
         </View>
         <Switch
           accessibilityLabel="On duty"
@@ -52,24 +52,6 @@ export function DriverCard({ available, onChanged, onOpen }: DriverProps) {
       )}
     </View>
   );
-}
-
-// For customers whom a supplier has added as a driver.
-export function InviteCards({ onAccepted }: { onAccepted: () => void }) {
-  const invites = useLoad(loadInvites);
-  const { busy, run } = useAction();
-  return invites.data?.map(({ driver_id, supplier_name }) => (
-    <View key={driver_id} style={[styles.card, s.card]}>
-      <Text style={s.title}>{supplier_name} added you as a driver</Text>
-      <Text style={[styles.muted, { marginTop: 4 }]}>
-        After you accept, you get trips from them. You can then no longer book trips with this account.
-      </Text>
-      <Button
-        title={busy ? 'Please wait...' : 'Accept'}
-        onPress={() => void run('Not accepted', () => acceptInvite(driver_id), onAccepted)}
-      />
-    </View>
-  ));
 }
 
 const s = StyleSheet.create({

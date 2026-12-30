@@ -6,9 +6,9 @@ type Profile = {
   phone: string | null;
   status: string;
   customers: { city: string | null } | null;
-  suppliers: { business_name: string; city: string; status: ApplicationStatus } | null;
+  suppliers: { status: ApplicationStatus; decision_note: string | null } | null;
 };
-const PROFILE = 'full_name, phone, status, customers(city), suppliers(business_name, city, status)';
+const PROFILE = 'full_name, phone, status, customers(city), suppliers(status, decision_note)';
 
 // Asks the server who is signed in. The role only decides what the app shows; the database checks every action
 // itself. Throws when the server gives no answer.
@@ -38,11 +38,7 @@ export async function loadAccount(): Promise<Account | 'blocked' | 'signedOut'> 
     name: full_name,
     phone,
     city: customers?.city ?? null,
-    application: suppliers && {
-      businessName: suppliers.business_name,
-      city: suppliers.city,
-      status: suppliers.status,
-    },
+    application: suppliers && { status: suppliers.status, note: suppliers.decision_note },
     // Nobody signs up with an address. The owner adds one as a label: "Make someone an admin" in supabase/README.md.
     maySetUpCodes: Boolean(user.email) && role.data !== 'admin',
   };
@@ -65,15 +61,4 @@ export async function savePersonalInformation(id: string, name: string, city: st
   const profile = await server().from('profiles').update({ full_name: name }).eq('id', id).select('id');
   if (!accepted(profile)) return false;
   return accepted(await server().from('customers').update({ city: city || null }).eq('id', id).select('id'));
-}
-
-// Sends the application, or corrects it while it waits. The database makes every new one "pending".
-export async function saveApplication(account: Account, businessName: string, city: string): Promise<boolean> {
-  const values = { business_name: businessName, city };
-  if (!account.application) {
-    const answer = await server().from('suppliers').insert({ id: account.id, ...values }).select('id');
-    // 23505: there already is one, for example when the answer to the first try got lost. Then correct that one.
-    if (answer.error?.code !== '23505') return accepted(answer);
-  }
-  return accepted(await server().from('suppliers').update(values).eq('id', account.id).select('id'));
 }

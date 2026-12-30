@@ -1,4 +1,4 @@
-export type Role = 'customer' | 'supplier' | 'driver' | 'admin';
+export type Role = 'customer' | 'driver' | 'admin';
 // The signed-in person. The name is empty until they enter one. The phone number starts with +91.
 export type Account = {
   id: string;
@@ -11,8 +11,8 @@ export type Account = {
   maySetUpCodes: boolean;
 };
 export type ApplicationStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
-// To become a supplier. A person has one at most, and only an admin changes its status.
-export type Application = { businessName: string; city: string; status: ApplicationStatus };
+// To become a driver. A person has one at most, and only an admin decides about it. The note says why it was refused.
+export type Application = { status: ApplicationStatus; note: string | null };
 export type Tab = 'Market' | 'My Bookings' | 'Post' | 'Chat' | 'Profile';
 export type TripType = 'One Way' | 'Round Trip';
 export type BookingTab = 'Booking Posted' | 'Booking Received';
@@ -48,9 +48,11 @@ export type Message = {
 };
 export type BookingStatus =
   | 'pending'
+  // Only in the history of bookings from before the marketplace.
   | 'confirmed'
   | 'assigned'
   | 'on_trip'
+  | 'payment_due'
   | 'completed'
   | 'cancelled'
   | 'expired';
@@ -66,11 +68,15 @@ export type Booking = {
   to: string;
   pickupAt: Date;
   returnAt: Date | null;
-  // Empty until an admin confirms the booking.
+  // The price of the driver whom the customer chose. Empty before that.
   fare: number | null;
   notes: string | null;
-  // The signed-in person posted it. Otherwise it is assigned to them.
+  // What the platform keeps of the fare.
+  fee: number | null;
+  // The signed-in person posted it. Otherwise they are its driver.
   own: boolean;
+  // How many drivers offer a price. Only for own open bookings.
+  offers: number;
   // "unknown" when the server gave no answer.
   driver: Driver | null | 'unknown';
 };
@@ -100,7 +106,7 @@ export type BookingForm = {
 
 // Trips ----------------------------------------------------------------------------------------------
 
-export type Step = 'accepted' | 'arriving' | 'arrived' | 'start' | 'complete';
+export type Step = 'arriving' | 'arrived' | 'start' | 'end';
 export type Contacts = {
   customerName: string | null;
   customerPhone: string | null;
@@ -111,67 +117,80 @@ export type Contacts = {
   due: number | null;
 };
 export type Progress = {
-  supplierName: string;
   driverPhoto: string | null;
   acceptedAt: Date | null;
   arrivingAt: Date | null;
   arrivedAt: Date | null;
 };
 export type Position = { latitude: number; longitude: number; accuracy: number | null; at: Date };
-export type CrewChoice = {
-  kind: 'driver' | 'vehicle';
-  id: string;
-  name: string;
-  vehicle: string | null;
-  usualVehicleId: string | null;
-  // Why they cannot be chosen.
-  problem: string | null;
-};
 // Which numbers there are depends on the role.
 export type Dashboard = {
   active?: number;
-  pending?: number;
   completed?: number;
   total?: number;
-  month_completed?: number;
-  month_fares?: number | null;
-  vehicles?: number;
-  drivers?: number;
+  open?: number;
+  month_earned?: number;
   available?: boolean | null;
+  applications?: number;
+  complaints?: number;
 };
-export type Earning = { number: number; completedAt: Date; driver: string | null; fare: number; received: number };
+export type Earning = { number: number; paidAt: Date; fare: number; fee: number; amount: number };
 
-export type DriverRecord = {
+// Marketplace ------------------------------------------------------------------------------------------
+
+export type Rules = { platform_fee: number; test_payments: boolean };
+// What a driver sees of a booking before the customer chose them: no name and no number.
+export type OpenBooking = Pick<
+  Booking,
+  'id' | 'number' | 'trip' | 'vehicle' | 'from' | 'to' | 'pickupAt' | 'returnAt' | 'notes' | 'offers'
+> & {
+  // The own offer, or nothing.
+  myPrice: number | null;
+  myNote: string | null;
+};
+// What a customer sees of a driver before choosing: no number and no number plate.
+export type Offer = {
   id: string;
-  supplierId: string;
-  supplier: string | null;
-  hasLogin: boolean;
+  driver: string;
+  photo: string | null;
+  vehicle: string;
+  model: string | null;
+  price: number;
+  note: string | null;
+  trips: number;
+};
+export type Reason = 'behaviour' | 'unsafe' | 'late' | 'price' | 'payment' | 'other';
+export type Complaint = {
+  id: string;
+  reason: Reason;
+  details: string | null;
+  closed: boolean;
+  answer: string | null;
+  at: Date;
+};
+// The licence and the car of the signed-in person.
+export type DriverAccount = {
+  driverId: string;
   name: string;
-  phone: string;
-  licence: string | null;
-  licenceUntil: string | null;
-  active: boolean;
-  available: boolean;
-  usualVehicleId: string | null;
+  city: string;
+  licence: string;
+  licenceUntil: string;
+  vehicle: string;
+  registration: string;
+  model: string | null;
+  licencePhoto: string | null;
+  carPhoto: string | null;
   photo: string | null;
 };
 export type DriverForm = {
   name: string;
-  phone: string;
+  city: string;
   licence: string;
   licenceUntil: string;
-  usualVehicleId: string | null;
-};
-export type Car = {
-  id: string;
-  supplierId: string;
-  supplier: string | null;
   vehicle: string;
   registration: string;
-  model: string | null;
-  active: boolean;
+  model: string;
 };
-export type CarForm = { vehicle: string; registration: string; model: string };
 
 // Notifications ----------------------------------------------------------------------------------------
 
@@ -195,55 +214,75 @@ export type AdminDashboard = {
   posted_today: number;
   pickups_today: number;
   customers: number;
-  suppliers: number;
-  applications: number;
   drivers: number;
-  received: number;
+  applications: number;
+  complaints: number;
+  paid: number;
+  fees: number;
   months: { month: string; bookings: number }[];
 };
-export type AdminBooking = Omit<Booking, 'driver' | 'own'> & {
+export type AdminBooking = Omit<Booking, 'driver' | 'own' | 'offers' | 'fee'> & {
   postedAt: Date;
   customerId: string;
   customer: string | null;
   customerPhone: string | null;
-  supplierId: string | null;
-  supplier: string | null;
+  // The person who drives.
   driverId: string | null;
   driver: string | null;
-  carId: string | null;
   car: string | null;
   received: number;
 };
 export type Payment = {
   id: string;
   amount: number;
-  method: 'cash' | 'upi';
+  // "cash" and "upi" are from before the payment in the app.
+  method: 'cash' | 'upi' | 'online';
   reference: string | null;
   status: 'received' | 'refunded' | 'void';
-  note: string | null;
+  fee: number | null;
+  driverAmount: number | null;
   at: Date;
   booking: number | null;
 };
-export type PaymentForm = { amount: string; method: 'cash' | 'upi'; reference: string };
 export type Person = {
   id: string;
   name: string | null;
   phone: string | null;
   status: 'active' | 'blocked';
   city: string | null;
-  supplier: boolean;
+  driver: boolean;
   since: Date;
 };
-export type SupplierStatus = ApplicationStatus;
-export type SupplierRecord = {
+export type AdminDriver = Omit<DriverAccount, 'driverId' | 'licence' | 'licenceUntil' | 'vehicle' | 'registration'> & {
   id: string;
-  business: string;
-  city: string;
-  status: SupplierStatus;
-  name: string | null;
+  status: ApplicationStatus;
   phone: string | null;
   blocked: boolean;
+  licence: string | null;
+  licenceUntil: string | null;
+  vehicle: string | null;
+  registration: string | null;
+  note: string | null;
   since: Date;
+  trips: number;
+  complaints: number;
+};
+export type Outcome = 'none' | 'warned' | 'blocked';
+export type AdminComplaint = Complaint & {
+  bookingId: string;
+  booking: number;
+  outcome: Outcome | null;
+  reporterId: string;
+  reporter: string | null;
+  reporterPhone: string | null;
+  byCustomer: boolean;
+  againstId: string;
+  against: string | null;
+  againstPhone: string | null;
+  againstBlocked: boolean;
+  // About this person so far, with this one.
+  complaints: number;
+  warnings: number;
 };
 export type Activity = {
   id: number;
@@ -262,16 +301,13 @@ export type Report = {
   trips: { one_way: number; round_trip: number };
   vehicles: { name: string; bookings: number }[];
   periods: { start: string; bookings: number }[];
-  fares_recorded: number;
   completed: number;
-  completed_fares: number;
   cancelled: number;
-  received: number;
-  received_cash: number;
-  received_upi: number;
-  refunded: number;
+  paid: number;
+  fees: number;
+  driver_amount: number;
   unpaid_trips: number;
   unpaid: number;
-  suppliers: { name: string; completed: number; cancelled: number; fares: number; received: number }[];
-  drivers: { name: string; supplier: string; completed: number; cancelled: number }[];
+  complaints: number;
+  drivers: { name: string; completed: number; cancelled: number; earned: number }[];
 };

@@ -1,4 +1,4 @@
--- Admin sessions, sensitive changes, fares, payments, the activity log and the lists of the admin panel.
+-- Admin sessions, sensitive changes, the activity log and the lists of the admin panel.
 begin;
 \ir fixtures.psql
 select no_plan();
@@ -21,109 +21,41 @@ grant execute on all functions in schema tests to authenticated;
 
 select tests.login_admin_later();
 select is(private.is_admin(), true, 'the admin is still signed in');
+
 select throws_ok(sql, 'PT403', null, what) from (values
-  ($$ update public.profiles set status = 'blocked' where id = tests.id('customer_b') $$, 'blocking needs a new code'),
-  ($$ update public.suppliers set status = 'approved' where id = tests.id('supplier_new') $$, 'approving does too'),
-  ($$ update public.payments set status = 'void' where id = tests.id('pay_a') $$, 'and taking back a payment'),
+  ($$ update public.profiles set status = 'blocked' where id = tests.id('customer_a') $$, 'blocking someone needs a new code'),
+  ($$ select public.decide_driver(tests.id('driver_new'), 'pending', 'approved') $$, 'approving a driver does too'),
   ($$ select * from public.export_bookings(current_date, current_date) $$, 'and an export')
-) as sensitive (sql, what);
-select lives_ok($$ select public.confirm_booking(tests.id('a_pending'), 2000) $$, 'daily work does not');
+) as x (sql, what);
+select lives_ok($$ select public.cancel_booking(tests.id('b_open'), 'x') $$, 'daily work does not');
 
-select tests.login_admin();
-select is(
-  tests.rows($$ update public.suppliers set status = 'approved' where id = tests.id('supplier_new') $$),
-  1::bigint, 'with a new code an application can be approved'
-);
 select tests.logout();
-insert into public.suppliers (id, business_name, city) values (tests.id('admin'), 'Own Cabs', 'Agra');
+insert into public.complaints (id, booking_id, reporter_id, against_id, reason) values
+  (tests.id('c1'), tests.id('a_done'), tests.id('customer_a'), tests.id('driver_one'), 'late'),
+  (tests.id('c2'), tests.id('b_assigned'), tests.id('customer_b'), tests.id('driver_two'), 'late');
+select tests.login_admin_later();
+select throws_ok(
+  $$ select public.decide_complaint(tests.id('c1'), 'blocked') $$, 'PT403', null, 'nobody is blocked over a complaint without a new code'
+);
+select lives_ok($$ select public.decide_complaint(tests.id('c2'), 'none') $$, 'closing one is daily work');
+
 select tests.login_admin();
-select throws_ok(
-  $$ update public.suppliers set status = 'approved' where id = tests.id('admin') $$,
-  '42501', null, 'an admin cannot approve their own application'
-);
-select throws_ok(
-  $$ update public.suppliers set status = 'rejected' where id = tests.id('admin') $$,
-  '42501', null, 'nor decide about it in any other way'
-);
-
--- Confirming and the fare ------------------------------------------------------------------------
-
-select throws_ok(
-  $$ select public.confirm_booking(tests.id('a_pending'), 9999) $$,
-  'PT404', null, 'a booking cannot be confirmed twice'
-);
-select is((select fare_amount from public.bookings where id = tests.id('a_pending')), 2000::numeric, 'the first fare stays');
-select lives_ok($$ select public.set_fare(tests.id('a_pending'), 2200, 2000) $$, 'the fare can change');
-select throws_ok(
-  $$ select public.set_fare(tests.id('a_pending'), 2300, 2000) $$,
-  'PT409', null, 'but not when someone else changed it meanwhile'
-);
-select throws_ok(
-  $$ select public.set_fare(tests.id('a_pending'), null, 2200) $$, 'PT400', null, 'an empty fare is refused'
-);
-select throws_ok(
-  $$ select public.set_fare(tests.id('a_pending'), -5, 2200) $$, '23514', null, 'and a negative one'
-);
-select throws_ok(
-  $$ select public.set_fare(tests.id('a_done'), 5000, 3000) $$,
-  'PT404', null, 'the fare of a completed trip stays'
-);
-select throws_ok(
-  $$ update public.bookings set fare_amount = 5000 where id = tests.id('a_done') $$,
-  'PT409', null, 'also when it is changed directly'
-);
-select is(
-  (select count(*) from public.booking_status_history where booking_id = tests.id('a_pending') and fare_amount = 2200),
-  1::bigint, 'the history shows the new fare'
-);
-
--- Payments ---------------------------------------------------------------------------------------
-
-select throws_ok(
-  $$ insert into public.payments (booking_id, amount, method) values (tests.id('a_assigned'), 3001, 'cash') $$,
-  'PT409', null, 'more than what is left (4000 - 1000) is refused'
-);
 select lives_ok(
-  $$ insert into public.payments (booking_id, amount, method, request_id)
-     values (tests.id('a_assigned'), 1500, 'cash', tests.id('form')) $$,
-  'cash can be recorded'
-);
-select throws_ok(
-  $$ insert into public.payments (booking_id, amount, method, request_id)
-     values (tests.id('a_assigned'), 1500, 'cash', tests.id('form')) $$,
-  '23505', null, 'the same form is recorded only once'
-);
-select lives_ok(
-  $$ insert into public.payments (booking_id, amount, method) values (tests.id('a_assigned'), 1500, 'cash') $$,
-  'exactly the rest can be recorded'
-);
-select tests.login('customer_a');
-select throws_ok(
-  $$ insert into public.payments (booking_id, amount, method) values (tests.id('a_assigned'), 1, 'cash') $$,
-  '42501', null, 'a customer cannot record one, and does not learn why'
+  $$ select public.decide_driver(tests.id('driver_new'), 'pending', 'approved') $$, 'with a new code a driver can be approved'
 );
 
 -- Activity log -----------------------------------------------------------------------------------
 
 select tests.login_admin();
 select results_eq(
-  $$ select actor_id, action, previous ->> 'fare_amount', current ->> 'fare_amount', changed
-     from public.admin_activity
-     where record_key = tests.id('a_pending')::text and 'fare_amount' = any (changed) and not 'status' = any (changed) $$,
-  $$ values (tests.id('admin'), 'update', '2000.00', '2200.00', array['fare_amount']) $$,
-  'the log shows who changed a fare, from what to what'
-);
-select results_eq(
   $$ select previous ->> 'status', current ->> 'status' from public.admin_activity
-     where record_type = 'suppliers' and record_key = tests.id('supplier_new')::text $$,
+     where record_type = 'suppliers' and record_key = tests.id('driver_new')::text $$,
   $$ values ('pending', 'approved') $$,
-  'and who approved a supplier'
+  'the log shows who was approved'
 );
-update public.drivers set phone = '+911000000088', full_name = 'New Name' where id = tests.id('drv_spare');
-select results_eq(
-  $$ select previous, current, changed from public.admin_activity where record_key = tests.id('drv_spare')::text $$,
-  $$ values (null::jsonb, null::jsonb, array['full_name', 'phone']) $$,
-  'names and phone numbers are not copied into it, only which details changed'
+select is(
+  (select actor_id from public.admin_activity where record_type = 'complaints' and record_key = tests.id('c2')::text and action = 'update'),
+  tests.id('admin'), 'and who closed a complaint'
 );
 select throws_ok(sql, '42501', null, what) from (values
   ($$ delete from public.admin_activity $$, 'an admin cannot delete the log'),
@@ -166,18 +98,19 @@ select results_eq(
 select results_eq(
   $$ select customer_name, supplier_name, driver_name, vehicle_registration, received
      from public.admin_bookings() where id = tests.id('b_assigned') $$,
-  $$ values ('Customer B', 'Supplier Two Cabs', 'Driver Two', 'TS01AA0002', 500::numeric) $$,
+  $$ values ('Customer B', 'Driver Two', 'Driver Two', 'TS01AA0002', 0::numeric) $$,
   'each line has everything needed'
 );
 select is(
   (select count(*) from public.admin_bookings(size => 2)), 2::bigint, 'the list comes in parts'
 );
 select results_eq(
-  $$ select d ->> 'total', d -> 'statuses' ->> 'assigned', d -> 'statuses' ->> 'expired', d ->> 'posted_today',
-       d ->> 'customers', d ->> 'suppliers', d ->> 'drivers', d ->> 'received', jsonb_array_length(d -> 'months')
+  $$ select d ->> 'total', d -> 'statuses' ->> 'assigned', d -> 'statuses' ->> 'cancelled', d ->> 'posted_today',
+       d ->> 'customers', d ->> 'drivers', d ->> 'applications', d ->> 'complaints', d ->> 'paid', d ->> 'fees',
+       jsonb_array_length(d -> 'months')
      from public.admin_dashboard() as d $$,
-  -- Customers: A, B and the blocked one. The approved applicant is a supplier now.
-  $$ values ('5', '2', '0', '5', '3', '3', '3', '4500.00', 5) $$,
+  -- Customers: A, B and the blocked one. The approved applicant is a driver now.
+  $$ values ('5', '2', '1', '5', '3', '3', '0', '1', '3000.00', '40.00', 5) $$,
   'the dashboard counts right'
 );
 

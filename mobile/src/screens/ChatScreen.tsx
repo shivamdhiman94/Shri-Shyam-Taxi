@@ -45,7 +45,7 @@ export function ChatScreen({ role, chatTab, setChatTab, onOpen }: Props) {
   return (
     <>
       <Header title="Chats" />
-      <Segment options={tabs} value={chatTab} onChange={setChatTab} />
+      {role !== 'customer' && <Segment options={tabs} value={chatTab} onChange={setChatTab} />}
       <Notice
         problem={list.problem}
         loading={!list.items}

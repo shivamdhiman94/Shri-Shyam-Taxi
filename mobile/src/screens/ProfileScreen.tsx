@@ -6,11 +6,11 @@ import { styles } from '../theme/styles';
 import type { Account, Role } from '../types';
 import type { InfoPage } from './InfoScreen';
 
-export type ProfilePage = InfoPage | 'Drivers' | 'Vehicles' | 'Transactions' | 'Earnings' | 'Codes' | 'Delete Account';
+export type ProfilePage = InfoPage | 'Transactions' | 'Earnings' | 'Codes' | 'Delete Account';
 type Props = {
   account: Account;
   onPersonal: () => void;
-  onSupplier: () => void;
+  onDriver: () => void;
   onAbout: () => void;
   onAdmin: () => void;
   onOpen: (page: ProfilePage) => void;
@@ -19,27 +19,22 @@ type Props = {
 // Without "roles", everyone sees the item. Hiding one protects nothing: the database checks every action.
 type Item = { icon: IconName; label: string; onPress: () => void; roles?: Role[] };
 
-export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmin, onOpen, onLogout }: Props) {
+export function ProfileScreen({ account, onPersonal, onDriver, onAbout, onAdmin, onOpen, onLogout }: Props) {
   const personal: Item[] = [
     { icon: 'account-lock', label: 'Personal Information', onPress: onPersonal },
-    { icon: 'account-tie-hat', label: 'Manage Drivers', onPress: () => onOpen('Drivers'), roles: ['supplier'] },
-    { icon: 'car', label: 'Manage Vehicles', onPress: () => onOpen('Vehicles'), roles: ['supplier'] },
+    { icon: 'car', label: 'My Car & Licence', onPress: onDriver, roles: ['driver'] },
+    { icon: 'cash-sync', label: 'Earnings', onPress: () => onOpen('Earnings'), roles: ['driver'] },
     {
       icon: 'credit-card',
       label: 'Payment Methods',
       onPress: () => onOpen('Payment Methods'),
-      roles: ['customer', 'supplier'],
+      roles: ['customer', 'driver'],
     },
-    {
-      icon: 'cash-sync',
-      label: 'Transactions',
-      onPress: () => onOpen(account.role === 'supplier' ? 'Earnings' : 'Transactions'),
-      roles: ['customer', 'supplier'],
-    },
+    { icon: 'cash-sync', label: 'Transactions', onPress: () => onOpen('Transactions'), roles: ['customer'] },
   ];
   const general: Item[] = [
     { icon: 'view-dashboard', label: 'Admin Panel', onPress: onAdmin, roles: ['admin'] },
-    { icon: 'check-decagram', label: 'Become a verified supplier', onPress: onSupplier, roles: ['customer'] },
+    { icon: 'check-decagram', label: 'Become a driver', onPress: onDriver, roles: ['customer'] },
     { icon: 'information', label: 'About Us', onPress: onAbout },
     { icon: 'lock', label: 'Privacy Policy', onPress: () => onOpen('Privacy Policy') },
     { icon: 'puzzle', label: 'App Tutorials', onPress: () => onOpen('App Tutorials') },

@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
-import { loadContacts, loadProgress, setCrew, takeStep } from '../api/trips';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { loadContacts, loadProgress, giveBack, takeStep } from '../api/trips';
 import { toMobileNumber } from '../auth/rules';
-import { agoText, rupees } from '../data/bookingRules';
+import { agoText, hasDriver, rupees } from '../data/bookingRules';
 import { inBackground, startSharing, stopSharing, useSharing } from '../data/sharing';
 import { useAction, confirm } from '../data/useAction';
 import { useEvery, useLoad } from '../data/useLoad';
 import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
-import type { BookingDetails, Progress, Role, Step } from '../types';
+import type { BookingDetails, Progress, Step } from '../types';
 import { Button } from './Button';
-import { CrewChoice } from './CrewChoice';
+import { FormField } from './FormField';
 import { Icon } from './Icon';
 import { Line } from './Line';
 import { Notice } from './Notice';
@@ -22,40 +22,44 @@ export const call = (phone: string) =>
 
 function nextStep(status: string, progress: Progress): { step: Step; title: string; text: string } | null {
   if (status === 'on_trip') {
-    return { step: 'complete', title: 'Complete Trip', text: 'The trip will be closed. This cannot be undone.' };
+    return { step: 'end', title: 'End Trip', text: 'The customer is asked to pay in the app. This cannot be undone.' };
   }
   if (status !== 'assigned') return null;
-  if (!progress.acceptedAt) {
-    return { step: 'accepted', title: 'Accept Trip', text: 'The customer will see that you are coming.' };
-  }
   if (!progress.arrivingAt) {
     return { step: 'arriving', title: 'On My Way', text: 'The customer will see that you set out for the pickup.' };
   }
   if (!progress.arrivedAt) {
     return { step: 'arrived', title: 'Arrived at Pickup', text: 'The customer will see that you are there.' };
   }
-  return { step: 'start', title: 'Start Trip', text: 'The driver and vehicle can no longer be changed.' };
+  return { step: 'start', title: 'Start Trip', text: 'The customer has got in and the trip begins.' };
 }
 
 type Props = {
   booking: BookingDetails;
-  role: Role;
   // After a change. Loads the booking again.
   onChanged: () => void;
   onChat: () => void;
+  // The trip belongs to nobody or someone else now, so this page has nothing to show any more.
+  onGivenBack: () => void;
+  // While the driver writes a reason, nothing should move.
+  onWriting: (open: boolean) => void;
 };
 
-// What a supplier or driver sees and does with a booking that is assigned to them.
-export function ReceivedTrip({ booking, role, onChanged, onChat }: Props) {
-  const open = booking.status === 'assigned' || booking.status === 'on_trip';
+// What a driver sees and does with a trip that a customer gave them.
+export function ReceivedTrip({ booking, onChanged, onChat, onGivenBack, onWriting }: Props) {
+  const open = hasDriver(booking);
   const trip = useLoad(
     async () => (open ? { contacts: await loadContacts(booking.id), progress: await loadProgress(booking.id) } : null),
     `${booking.id} ${booking.status}`,
   );
-  const [choosing, setChoosing] = useState(false);
+  // The text of the reason, or nothing while the driver does not want to give the trip back.
+  const [reason, setReason] = useState<string | null>(null);
   const { busy, run } = useAction();
   const sharing = useSharing();
   useEvery(30, () => void trip.again(true));
+  if (booking.status === 'completed' && booking.fare !== null && booking.fee !== null) {
+    return <Money fare={booking.fare} fee={booking.fee} paid />;
+  }
   if (!open) return null;
   if (!trip.data) return <Notice problem={trip.problem} loading={trip.loading} onRetry={() => void trip.again()} />;
   const { contacts, progress } = trip.data;
@@ -85,12 +89,32 @@ export function ReceivedTrip({ booking, role, onChanged, onChat }: Props) {
       () => takeStep(booking.id, step),
       () => {
         reload();
-        if (step === 'complete') void stopSharing();
-        if (step === 'arriving' && role === 'driver') explain();
+        if (step === 'end') void stopSharing();
+        if (step === 'arriving') explain();
       },
     );
 
-  const next = contacts.driverName ? nextStep(booking.status, progress) : null;
+  const write = (text: string | null) => {
+    setReason(text);
+    onWriting(text !== null);
+  };
+  const giveItBack = () => {
+    if (!reason?.trim()) return Alert.alert('Enter reason', 'Please tell the customer why you cannot come.');
+    confirm('Give this trip back?', 'The customer looks for another driver. You cannot get it again.', 'Give Back', () =>
+      void run(
+        'Not given back',
+        () => giveBack(booking.id, reason.trim()),
+        () => {
+          write(null);
+          void stopSharing();
+          Alert.alert('Trip given back', 'The customer can choose another driver now.');
+          onGivenBack();
+        },
+      ),
+    );
+  };
+
+  const next = nextStep(booking.status, progress);
   const started = booking.history.findLast(({ status }) => status === 'on_trip')?.at ?? null;
   const shares = sharing.bookingId === booking.id;
   return (
@@ -99,7 +123,6 @@ export function ReceivedTrip({ booking, role, onChanged, onChat }: Props) {
         <Text style={s.title}>Customer</Text>
         <Line label="Name" value={contacts.customerName ?? 'Not known'} />
         {contacts.customerPhone && <Line label="Mobile Number" value={toMobileNumber(contacts.customerPhone)} />}
-        {contacts.due !== null && <Line label="Left to collect" value={rupees(contacts.due)} />}
         <View style={s.buttons}>
           {contacts.customerPhone && (
             <SmallButton title="Call" icon="phone" color={C.teal} onPress={() => void call(contacts.customerPhone!)} />
@@ -110,53 +133,42 @@ export function ReceivedTrip({ booking, role, onChanged, onChat }: Props) {
 
       <View style={[styles.card, s.card]}>
         <Text style={s.title}>Trip</Text>
-        {contacts.driverName ? (
-          <>
-            <Line label="Driver" value={contacts.driverName} />
-            <Line label="Vehicle" value={[contacts.car, contacts.model].filter(Boolean).join(' • ')} />
-            <TripSteps progress={progress} status={booking.status} startedAt={started} />
-          </>
-        ) : (
-          role !== 'supplier' && <Text style={[styles.muted, { marginTop: 8 }]}>No driver is assigned.</Text>
-        )}
+        <Line label="Vehicle" value={[contacts.car, contacts.model].filter(Boolean).join(' • ')} />
+        <TripSteps progress={progress} status={booking.status} startedAt={started} />
         {next && (
           <Button
             title={busy ? 'Please wait...' : next.title}
             onPress={() => confirm(`${next.title}?`, next.text, next.title, () => take(next.step, next.title))}
           />
         )}
-        {role === 'supplier' &&
-          booking.status === 'assigned' &&
-          (choosing || !contacts.driverName ? (
-            <CrewChoice
-              bookingId={booking.id}
-              wanted={booking.vehicle}
-              now={{ driverId: null, carId: null }}
-              busy={busy}
-              onSave={(driverId, carId) =>
-                void run(
-                  'Not assigned',
-                  () => setCrew(booking.id, driverId!, carId!),
-                  () => {
-                    setChoosing(false);
-                    reload();
-                  },
-                )
-              }
-            />
+        {booking.status === 'assigned' &&
+          (reason === null ? (
+            <Pressable accessibilityRole="button" hitSlop={8} style={s.link} onPress={() => write('')}>
+              <Text style={[styles.link, { color: C.coral }]}>I Cannot Come</Text>
+            </Pressable>
           ) : (
-            <View style={s.buttons}>
-              <SmallButton
-                title="Change Driver"
-                icon="account-switch"
-                color={C.raised}
-                onPress={() => setChoosing(true)}
+            <>
+              <FormField
+                inCard
+                label="Reason"
+                value={reason}
+                onChangeText={write}
+                placeholder="The customer can read this"
+                maxLength={500}
               />
-            </View>
+              <Button title={busy ? 'Please wait...' : 'Give Trip Back'} onPress={giveItBack} />
+              <Pressable accessibilityRole="button" hitSlop={8} style={s.link} onPress={() => write(null)}>
+                <Text style={[styles.link, { color: C.muted }]}>Close</Text>
+              </Pressable>
+            </>
           ))}
       </View>
 
-      {role === 'driver' && progress.arrivingAt && (
+      {booking.fare !== null && booking.fee !== null && (
+        <Money fare={booking.fare} fee={booking.fee} waiting={booking.status === 'payment_due'} />
+      )}
+
+      {progress.arrivingAt && booking.status !== 'payment_due' && (
         <View style={[styles.card, s.card]}>
           <View style={s.top}>
             <Icon name="map-marker" size={28} color={shares ? C.teal : C.muted} />
@@ -179,7 +191,25 @@ export function ReceivedTrip({ booking, role, onChanged, onChat }: Props) {
   );
 }
 
+// What the driver gets for this trip.
+function Money({ fare, fee, waiting = false, paid = false }: { fare: number; fee: number; waiting?: boolean; paid?: boolean }) {
+  return (
+    <View style={[styles.card, s.card]}>
+      <Text style={s.title}>{paid ? 'Paid' : waiting ? 'Waiting for the payment' : 'Your money'}</Text>
+      <Line label="Customer pays" value={rupees(fare)} />
+      <Line label="Platform fee" value={rupees(fee)} />
+      <Line label="You get" value={rupees(fare - fee)} />
+      {!paid && (
+        <Text style={[styles.muted, { marginTop: 10 }]}>
+          The customer pays in the app after the trip. Please do not take money yourself.
+        </Text>
+      )}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  link: { alignSelf: 'center', marginTop: 14, padding: 8 },
   card: { padding: 16, marginTop: 14 },
   title: { flexShrink: 1, fontFamily: F.bold, fontSize: 16.5, color: C.text },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },

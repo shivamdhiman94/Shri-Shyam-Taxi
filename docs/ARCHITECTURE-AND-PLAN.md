@@ -1,7 +1,9 @@
 # Shri Shyam Taxi: architecture and full plan
 
-29 December 2026. One page for the whole project: how the app is built, what is finished, and every step until it is in
-the stores. Details of the finished steps are in [PHASE-3.md](PHASE-3.md) and [STEPS-3-7.md](STEPS-3-7.md).
+30 December 2026. One page for the whole project: how the app is built, what is finished, and every step until it is in
+the stores. Booking works as described in
+[MARKETPLACE.md](MARKETPLACE.md). [PHASE-3.md](PHASE-3.md) and [STEPS-3-7.md](STEPS-3-7.md) describe the former way with
+suppliers.
 
 ## 1. Where the project stands
 
@@ -10,9 +12,10 @@ The screens, the database and the main features are built. The app is **not live
 | Part | State |
 |---|---|
 | Design and screens | Done |
-| Database, access rules and actions | Done, 16 migrations. The test project has all 16, the real one the first 8 |
+| Database, access rules and actions | Done, 18 migrations. The test project has the first 16, the real one the first 8 |
 | Login with mobile number and OTP, no password | Built. Real SMS is not connected |
-| Bookings, admin panel, trips, chat, reports | Built, tested in a browser |
+| Marketplace: offers, choosing a driver, trips, complaints, admin panel | Built, tested in a browser |
+| Payment in the app | Only a test button. The real payment is not built |
 | Notifications | The list in the app works. Push to the phone is not set up |
 | Test on a real phone | Not done |
 | Account deletion, app icon, start screen | Built, tested on this computer |
@@ -21,25 +24,24 @@ The screens, the database and the main features are built. The app is **not live
 
 ## 2. What the app does
 
-One mobile app for four kinds of people. Each one sees only their own part.
+One mobile app for three kinds of people. Each one sees only their own part.
 
 | Role | What they do | How they get the role |
 |---|---|---|
-| Customer | Books a taxi, follows the trip, chats, cancels | Signs up with a mobile number |
-| Supplier | Adds drivers and vehicles, receives bookings | Applies in the app, the admin approves |
-| Driver | Accepts a trip, shares the location, starts and completes it | Accepts the invite of a supplier |
-| Admin | Sets the fare, assigns bookings, manages people, payments and reports | Added by the owner, with a code from an authenticator app |
+| Customer | Posts a booking, chooses a driver, follows the trip, pays in the app | Signs up with a mobile number |
+| Driver | Offers a price, drives, gets the fare without the platform fee of ₹40 | Sends licence and car papers, the admin approves |
+| Admin | Checks drivers, decides about complaints, blocks people, sees payments and reports | Added by the owner, with a code from an authenticator app |
 
 ### The life of a booking
 
 ```mermaid
 flowchart LR
-  P[Pending] -->|Admin sets the fare| C[Confirmed]
-  C -->|Admin assigns a supplier| A[Assigned]
+  P[Open] -->|Customer chooses an offer| A[Driver chosen]
   A -->|Driver starts| T[On trip]
-  T -->|Driver completes| D[Completed]
+  T -->|Driver ends| M[Payment due]
+  M -->|Customer pays| D[Completed]
   P -->|Pickup time has passed| E[Expired]
-  P & C & A -->|Customer or admin| X[Cancelled]
+  P & A -->|Customer or admin| X[Cancelled]
 ```
 
 An admin can also cancel a trip that is already running.
@@ -53,7 +55,7 @@ flowchart TB
     Auth["Auth<br/>login, OTP, sessions"]
     DB["PostgreSQL<br/>data, access rules, actions"]
     Live["Realtime<br/>live updates"]
-    Files["Storage<br/>chat images, driver photos"]
+    Files["Storage<br/>chat images, driver photos and papers"]
     Sms["Function send-sms"]
     Push["Function send-push"]
   end
@@ -107,11 +109,11 @@ A new feature goes the same way each time: migration and tests, then `src/api/`,
 | Group | Tables |
 |---|---|
 | People | `profiles`, `customers`, `suppliers`, `private.admins` |
-| Fleet | `vehicle_types`, `vehicles`, `drivers` |
-| Bookings | `bookings`, `booking_assignments`, `booking_status_history`, `trip_locations`, `payments` |
+| Drivers | `suppliers` (the driver's account), `drivers` (licence), `vehicles`, `vehicle_types` |
+| Bookings | `bookings`, `booking_offers`, `complaints`, `booking_assignments`, `booking_status_history`, `trip_locations`, `payments` |
 | Chat | `conversations`, `messages`, `conversation_reads` |
 | Alerts | `notifications`, `notification_settings`, `push_tokens`, `private.push_jobs` |
-| Control | `admin_activity`, `private.otp_messages`, `private.booking_expiry_runs` |
+| Control | `admin_activity`, `private.settings`, `private.otp_messages`, `private.booking_expiry_runs` |
 
 ### Three places, never mixed
 
@@ -129,6 +131,8 @@ A new feature goes the same way each time: migration and tests, then `src/api/`,
 | 2. Database and login | Tables, access rules, login, OTP code | Built. Real SMS is open: Phase 5 |
 | 3. Features | Bookings, admin, trips, chat, alerts, reports | Built. Push is open: Phase 7 |
 | **4. Phone test** | The app works on a real phone | **Next** |
+| 4b. Marketplace | Drivers offer, customers choose, payment in the app | Built with a test payment. Next: the test project |
+| 4c. Real payment | Customers pay online, drivers get their share | Open. Must be done before going live |
 | 5. Real SMS | Anyone can log in with their own number | Open |
 | 6. Go live on the real project | Real database is complete, first admin exists | Open |
 | 7. Push notifications | Alerts arrive when the app is closed | Open |
@@ -147,7 +151,7 @@ Phases 4, 5 and 8 can run at the same time. Phase 6 needs 5. Phase 7 can start o
 3. Do tests T01 to T18 in [PHONE-TEST.md](PHONE-TEST.md) and write down every failure.
 4. Correct the failures and repeat those tests.
 
-**Finished when:** one booking goes from posting to completed on real phones, with all four roles.
+**Finished when:** one booking goes from posting to completed on real phones, with all three roles. The tests have to be changed for the marketplace first.
 
 ### Phase 5. Real SMS
 
@@ -165,7 +169,7 @@ This changes the real database, so it needs the owner's separate approval.
 
 1. Move to a paid Supabase plan. The free one has no backups and pauses when it is not used.
 2. Make a backup and check that it can be opened.
-3. Apply the 8 missing migrations, as described in [STEPS-3-7.md](STEPS-3-7.md#apply-and-undo).
+3. Apply the 10 missing migrations, as described in [STEPS-3-7.md](STEPS-3-7.md#apply-and-undo).
 4. Check the login settings against `supabase/config.jsonc`.
 5. Set up the first admin with an authenticator app.
 
@@ -188,7 +192,6 @@ This changes the real database, so it needs the owner's separate approval.
 | Account deletion in the app, and a web link for it | Built ([details](ACCOUNT-DELETION.md)). The two pages in `website/` must go online |
 | Privacy policy | Draft written. The owner checks it and adds the legal name and address |
 | Build or hide unfinished items | My Network, Offers & Contest, Language, Car Insurance and the Google and Apple login are hidden until they are built |
-| UPI ID on the page Payment Methods | Customers must know where to pay |
 | App icon and start picture | Done. The car pictures show no maker's mark |
 | Second security review | The first one is older than Steps 3 to 7 |
 
@@ -212,8 +215,7 @@ This changes the real database, so it needs the owner's separate approval.
 ### Phase 11. After the launch
 
 - **First:** error reports from the app, a regular check of backups and SMS costs, and answers to support chats.
-- **Later, if the business needs it:** online payment, map inside the app, fare calculation, commission and supplier
-  payouts, ratings, Hindi.
+- **Later, if the business needs it:** map inside the app, ratings, Hindi.
 
 ## 5. What the owner has to decide or provide
 
@@ -223,9 +225,9 @@ This changes the real database, so it needs the owner's separate approval.
 | Approval for the real database, and a paid Supabase plan | Phase 6 |
 | Who is the first admin | Phase 6 |
 | Firebase project | Phase 7 |
-| Privacy policy and UPI ID | Phase 8 |
+| Company account at a payment provider, advice on GST and the licence for taxi platforms | Phase 4c |
+| Privacy policy | Phase 8 |
 | Build or hide each unfinished item | Phase 8 |
-| What a supplier earns. The app shows only the fare and knows no commission | Before suppliers use it |
 | Play Console and Apple Developer accounts | Phases 9 and 10 |
 
 ## 6. Biggest risks
@@ -236,7 +238,8 @@ This changes the real database, so it needs the owner's separate approval.
 | A database command reaches the real project by mistake | Try it on the test project first, and use `--dry-run` before every change |
 | Problems that a browser does not show | Finish Phase 4 before any release work |
 | The admin loses the phone with the authenticator app | Have a second admin, and keep the reset steps ready |
-| Money is recorded wrongly. Nothing checks UPI payments with a bank | The admin compares them with the bank account regularly |
+| The payment provider takes more than ₹40 for a large fare | Compare providers, and decide who carries that fee, before Phase 4c |
+| A customer does not pay after the trip | The trip stays "Payment due". The driver can report it and the admin can block the person |
 
 ## 7. Rules for every step
 

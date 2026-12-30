@@ -14,6 +14,8 @@ const first = files.indexOf('20261229140000_admin_panel.sql');
 const undo = await readFile(path.join(supabaseDir, 'undo', 'steps-3-7.sql'), 'utf8');
 // Account deletion came after these steps and has an undo of its own, which must run first.
 const deletion = files.indexOf('20261230100000_account_deletion.sql');
+// The marketplace came later and removes what is tested here. marketplace.mjs tests it.
+const marketplace = files.indexOf('20261230200000_marketplace_types.sql');
 const undoDeletion = await readFile(path.join(supabaseDir, 'undo', 'account-deletion.sql'), 'utf8');
 const guide = await readFile(path.join(supabaseDir, 'local-test', 'booking-protection.mjs'), 'utf8');
 // The same description of the structure as the test of the earlier migrations.
@@ -58,7 +60,7 @@ try {
 
   for (const sql of contents.slice(first, deletion)) await owner.query(sql);
   const beforeDeletion = await structure();
-  for (const sql of contents.slice(deletion)) await owner.query(sql);
+  for (const sql of contents.slice(deletion, marketplace)) await owner.query(sql);
   check('apply: old bookings, messages and people stay', (await data()) === oldData);
   const kinds = await value(`select string_agg(kind::text, ',' order by kind) from public.conversations`);
   check('apply: old chats keep their kind', kinds === 'support,booking', kinds);
@@ -159,7 +161,7 @@ try {
     bookings === (await value(`select json_agg(json_build_array(id, status, fare_amount) order by id)::text from public.bookings`)));
   const kept = await value(`select string_agg(body, ',' order by body) from public.messages`);
   check('undo: messages from before stay', kept === 'Old group message,Old question', kept);
-  for (const sql of contents.slice(first)) await owner.query(sql);
+  for (const sql of contents.slice(first, marketplace)) await owner.query(sql);
   check('undo: the migrations can be applied again after it', true);
 } catch (error) {
   crashed(error);

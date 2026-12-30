@@ -152,18 +152,9 @@ select bag_eq(
     values
       ('profiles', 'UPDATE', 'full_name, status'),
       ('customers', 'UPDATE', 'city'),
-      ('suppliers', 'INSERT', 'id, business_name, city'),
-      ('suppliers', 'UPDATE', 'business_name, city, status'),
       ('vehicle_types', 'INSERT', 'id, name, sort_order, is_active'),
       ('vehicle_types', 'UPDATE', 'name, sort_order, is_active'),
-      ('drivers', 'INSERT', 'supplier_id, full_name, phone, license_number, license_expires_on'),
-      ('drivers', 'UPDATE', 'full_name, phone, license_number, license_expires_on, is_active, is_available, usual_vehicle_id, photo_path'),
-      ('vehicles', 'INSERT', 'supplier_id, vehicle_type_id, registration_number, model'),
-      ('vehicles', 'UPDATE', 'vehicle_type_id, registration_number, model, is_active'),
       ('bookings', 'INSERT', 'customer_id, trip_type, vehicle_type_id, pickup_address, drop_address, pickup_at, return_at, notes, request_id'),
-      ('bookings', 'UPDATE', 'trip_type, vehicle_type_id, pickup_address, drop_address, pickup_at, return_at, notes, fare_amount'),
-      ('payments', 'INSERT', 'booking_id, amount, method, upi_reference, note, paid_at, request_id'),
-      ('payments', 'UPDATE', 'status, note'),
       ('notifications', 'UPDATE', 'read_at'),
       ('push_tokens', 'DELETE', '(whole table)'),
       ('notification_settings', 'INSERT', 'profile_id, bookings, chat'),
@@ -193,12 +184,13 @@ select bag_eq(
       and has_function_privilege('authenticated', p.oid, 'execute')
   $$,
   $$
-    values ('my_role'), ('confirm_booking'), ('assign_booking'), ('unassign_booking'),
-      ('set_trip_crew'), ('start_trip'), ('complete_trip'), ('cancel_booking'), ('trip_details'),
-      ('my_driver_invites'), ('accept_driver_invite'), ('register_push_token'),
-      ('set_fare'), ('admin_bookings'), ('admin_dashboard'), ('set_my_availability'), ('advance_trip'),
-      ('trip_progress'), ('crew_for'), ('share_location'), ('my_dashboard'), ('my_earnings'), ('open_chat'),
-      ('mark_chat_read'), ('my_chats'), ('admin_report'), ('export_bookings'), ('delete_my_account')
+    values ('my_role'), ('start_trip'), ('cancel_booking'), ('trip_details'), ('register_push_token'),
+      ('admin_bookings'), ('admin_dashboard'), ('set_my_availability'), ('advance_trip'), ('trip_progress'),
+      ('share_location'), ('my_dashboard'), ('my_earnings'), ('open_chat'), ('mark_chat_read'), ('my_chats'),
+      ('admin_report'), ('export_bookings'), ('delete_my_account'),
+      ('app_rules'), ('apply_as_driver'), ('decide_driver'), ('admin_drivers'), ('set_my_photo'),
+      ('open_bookings'), ('make_offer'), ('withdraw_offer'), ('booking_offers'), ('my_offer_counts'), ('choose_offer'),
+      ('give_back_trip'), ('end_trip'), ('pay_test'), ('report_problem'), ('admin_complaints'), ('decide_complaint')
   $$,
   'the app can call only the listed actions'
 );
@@ -211,13 +203,14 @@ select bag_eq(
   $$,
   $$
     values ('active_user_id'), ('is_admin'), ('my_role'), ('my_supplier_id'), ('my_driver_id'),
-      ('my_assigned_booking_ids'), ('confirm_booking'), ('assign_booking'), ('unassign_booking'),
-      ('set_trip_crew'), ('start_trip'), ('complete_trip'), ('cancel_booking'), ('trip_details'),
-      ('my_driver_invites'), ('accept_driver_invite'), ('register_push_token'),
-      ('set_fare'), ('admin_bookings'), ('admin_dashboard'), ('set_my_availability'), ('advance_trip'),
-      ('trip_progress'), ('crew_for'), ('share_location'), ('my_dashboard'), ('my_earnings'), ('open_chat'),
-      ('mark_chat_read'), ('my_chats'), ('admin_report'), ('export_bookings'), ('my_driver_photos'),
-      ('my_conversation_ids'), ('is_chat_open'), ('may_add_chat_image'), ('delete_my_account')
+      ('my_assigned_booking_ids'), ('start_trip'), ('cancel_booking'), ('trip_details'), ('register_push_token'),
+      ('admin_bookings'), ('admin_dashboard'), ('set_my_availability'), ('advance_trip'), ('trip_progress'),
+      ('share_location'), ('my_dashboard'), ('my_earnings'), ('open_chat'), ('mark_chat_read'), ('my_chats'),
+      ('admin_report'), ('export_bookings'), ('my_driver_photos'), ('my_conversation_ids'), ('is_chat_open'),
+      ('may_add_chat_image'), ('delete_my_account'), ('may_add_paper'),
+      ('app_rules'), ('apply_as_driver'), ('decide_driver'), ('admin_drivers'), ('set_my_photo'),
+      ('open_bookings'), ('make_offer'), ('withdraw_offer'), ('booking_offers'), ('my_offer_counts'), ('choose_offer'),
+      ('give_back_trip'), ('end_trip'), ('pay_test'), ('report_problem'), ('admin_complaints'), ('decide_complaint')
   $$,
   'signed-in people can run only the listed internal functions, each of which checks who is asking'
 );
@@ -240,9 +233,10 @@ select bag_eq(
   $$
     values
       ('handle_verified_phone'), ('log_booking_status'), ('guard_sensitive_change'), ('guard_payment'),
-      ('log_admin_activity'), ('guard_new_times'), ('forget_location'), ('guard_message'), ('queue_push'),
-      ('notify'), ('notify_admins'), ('notify_booking_change'), ('notify_trip_change'), ('notify_assignment'),
-      ('notify_application'), ('notify_message'), ('clear_chat_notification')
+      ('log_admin_activity'), ('forget_location'), ('guard_message'), ('queue_push'),
+      ('notify'), ('notify_admins'), ('notify_booking_change'), ('notify_assignment'),
+      ('notify_application'), ('notify_message'), ('clear_chat_notification'),
+      ('close_offers'), ('drop_open_work'), ('notify_offer')
   $$,
   'these functions run with the owner''s rights and can be called by nobody, only by a trigger or each other'
 );

@@ -1,14 +1,16 @@
 import type {
   Activity,
   AdminBooking,
+  AdminComplaint,
   AdminDashboard,
+  AdminDriver,
+  ApplicationStatus,
   BookingFilter,
   BookingStatus,
+  Outcome,
   Payment,
-  PaymentForm,
   Person,
-  SupplierRecord,
-  SupplierStatus,
+  Reason,
 } from '../types';
 import { action, check } from './action';
 import { AppProblem, server } from './supabase';
@@ -34,10 +36,7 @@ type Row = {
   customer_name: string | null;
   customer_phone: string | null;
   supplier_id: string | null;
-  supplier_name: string | null;
-  driver_id: string | null;
   driver_name: string | null;
-  vehicle_id: string | null;
   vehicle_registration: string | null;
   received: number;
 };
@@ -57,11 +56,9 @@ const toBooking = (row: Row): AdminBooking => ({
   customerId: row.customer_id,
   customer: row.customer_name,
   customerPhone: row.customer_phone,
-  supplierId: row.supplier_id,
-  supplier: row.supplier_name,
-  driverId: row.driver_id,
+  // The account of a driver has the id of the person.
+  driverId: row.supplier_id,
   driver: row.driver_name,
-  carId: row.vehicle_id,
   car: row.vehicle_registration,
   received: row.received,
 });
@@ -96,19 +93,11 @@ export async function loadAdminBooking(id: string): Promise<AdminBooking | null>
   return row ? toBooking(row) : null;
 }
 
-export const confirmBooking = (id: string, fare: number) => action('confirm_booking', { booking_id: id, fare });
-export const setFare = (id: string, fare: number, old: number | null) =>
-  action('set_fare', { booking_id: id, fare, old_fare: old });
-export const assignBooking = (id: string, supplier: string, driver: string | null, car: string | null) =>
-  action('assign_booking', { booking_id: id, supplier_id: supplier, driver_id: driver, vehicle_id: car });
-export const unassignBooking = (id: string, reason: string) =>
-  action('unassign_booking', { booking_id: id, reason });
 export const cancelAsAdmin = (id: string, reason: string) => action('cancel_booking', { booking_id: id, reason });
 
-// Who had the booking before and has it now, the newest first.
+// Whom the customer chose, also those who gave the trip back. The newest first.
 export type Assignment = {
-  supplier: string;
-  driver: string | null;
+  driver: string;
   car: string | null;
   at: Date;
   endedAt: Date | null;
@@ -117,14 +106,13 @@ export async function loadAssignments(id: string): Promise<Assignment[]> {
   type AssignmentRow = {
     assigned_at: string;
     ended_at: string | null;
-    suppliers: { business_name: string };
     drivers: { full_name: string } | null;
     vehicles: { registration_number: string } | null;
   };
   const { data, error, status } = await server()
     .from('booking_assignments')
     .select(
-      'assigned_at, ended_at, suppliers(business_name), drivers!booking_assignments_driver_fkey(full_name), ' +
+      'assigned_at, ended_at, drivers!booking_assignments_driver_fkey(full_name), ' +
         'vehicles!booking_assignments_vehicle_fkey(registration_number)',
     )
     .eq('booking_id', id)
@@ -132,8 +120,7 @@ export async function loadAssignments(id: string): Promise<Assignment[]> {
     .overrideTypes<AssignmentRow[], { merge: false }>();
   check(error, status);
   return (data ?? []).map((row) => ({
-    supplier: row.suppliers.business_name,
-    driver: row.drivers?.full_name ?? null,
+    driver: row.drivers?.full_name ?? 'No driver',
     car: row.vehicles?.registration_number ?? null,
     at: new Date(row.assigned_at),
     endedAt: row.ended_at ? new Date(row.ended_at) : null,
@@ -145,22 +132,26 @@ export async function loadAssignments(id: string): Promise<Assignment[]> {
 type PaymentRow = {
   id: string;
   amount: number;
-  method: 'cash' | 'upi';
+  method: Payment['method'];
   upi_reference: string | null;
+  provider_reference: string | null;
   status: Payment['status'];
-  note: string | null;
+  platform_fee: number | null;
+  driver_amount: number | null;
   paid_at: string;
   bookings: { booking_number: number } | null;
 };
 // Customers get the payments of their own bookings, admins all.
 export async function loadPayments(
-  filter: { bookingId?: string; method?: 'cash' | 'upi'; before?: Date } = {},
+  filter: { bookingId?: string; before?: Date } = {},
 ): Promise<{ payments: Payment[]; more: boolean }> {
   let query = server()
     .from('payments')
-    .select('id, amount, method, upi_reference, status, note, paid_at, bookings(booking_number)');
+    .select(
+      'id, amount, method, upi_reference, provider_reference, status, platform_fee, driver_amount, paid_at, ' +
+        'bookings(booking_number)',
+    );
   if (filter.bookingId) query = query.eq('booking_id', filter.bookingId);
-  if (filter.method) query = query.eq('method', filter.method);
   if (filter.before) query = query.lt('paid_at', filter.before.toISOString());
   const { data, error, status } = await query
     .order('paid_at', { ascending: false })
@@ -172,39 +163,15 @@ export async function loadPayments(
       id: row.id,
       amount: row.amount,
       method: row.method,
-      reference: row.upi_reference,
+      reference: row.provider_reference ?? row.upi_reference,
       status: row.status,
-      note: row.note,
+      fee: row.platform_fee,
+      driverAmount: row.driver_amount,
       at: new Date(row.paid_at),
       booking: row.bookings?.booking_number ?? null,
     })),
     more: (data?.length ?? 0) > ADMIN_PAGE,
   };
-}
-
-// "requestId" stays the same when the same form is sent again.
-export async function recordPayment(bookingId: string, requestId: string, form: PaymentForm): Promise<void> {
-  const { error, status } = await server()
-    .from('payments')
-    .insert({
-      booking_id: bookingId,
-      request_id: requestId,
-      amount: Number(form.amount),
-      method: form.method,
-      upi_reference: form.method === 'upi' ? form.reference.trim() : null,
-    });
-  if (error?.code === '23505') {
-    // An earlier try arrived, or the UPI number belongs to another payment.
-    if (error.message.includes('payments_request_id_key')) return;
-    throw new AppProblem('This UPI reference is already recorded.');
-  }
-  check(error, status);
-}
-
-export async function takeBackPayment(id: string, to: 'refunded' | 'void'): Promise<void> {
-  const { data, error, status } = await server().from('payments').update({ status: to }).eq('id', id).select('id');
-  check(error, status);
-  if (!data?.length) throw new AppProblem('This payment was changed already.');
 }
 
 // People ------------------------------------------------------------------------------------------------
@@ -218,7 +185,7 @@ type PersonRow = {
   status: Person['status'];
   created_at: string;
   customers: { city: string | null } | null;
-  suppliers: { status: SupplierStatus } | null;
+  suppliers: { status: ApplicationStatus } | null;
 };
 export async function loadPeople(search: string, before?: Date): Promise<{ people: Person[]; more: boolean }> {
   let query = server()
@@ -245,7 +212,7 @@ export async function loadPeople(search: string, before?: Date): Promise<{ peopl
       phone: row.phone,
       status: row.status,
       city: row.customers?.city ?? null,
-      supplier: row.suppliers?.status === 'approved',
+      driver: row.suppliers?.status === 'approved',
       since: new Date(row.created_at),
     })),
     more: (data?.length ?? 0) > ADMIN_PAGE,
@@ -258,48 +225,100 @@ export async function setPersonStatus(id: string, to: Person['status']): Promise
   if (!data?.length) throw new AppProblem('This account was not changed.');
 }
 
-type SupplierRow = {
-  id: string;
-  business_name: string;
-  city: string;
-  status: SupplierStatus;
-  created_at: string;
-  profiles: { full_name: string | null; phone: string | null; status: Person['status'] };
-};
-export async function loadSuppliers(only?: SupplierStatus): Promise<SupplierRecord[]> {
-  let query = server()
-    .from('suppliers')
-    .select('id, business_name, city, status, created_at, profiles(full_name, phone, status)');
-  if (only) query = query.eq('status', only);
-  const { data, error, status } = await query
-    .order('created_at', { ascending: false })
-    .limit(500)
-    .overrideTypes<SupplierRow[], { merge: false }>();
-  check(error, status);
-  // Deleted accounts have no number.
-  return (data ?? []).filter((row) => row.profiles.phone).map((row) => ({
-    id: row.id,
-    business: row.business_name,
-    city: row.city,
-    status: row.status,
-    name: row.profiles.full_name,
-    phone: row.profiles.phone,
-    blocked: row.profiles.status === 'blocked',
-    since: new Date(row.created_at),
+// Drivers -------------------------------------------------------------------------------------------------
+
+export async function loadAdminDrivers(only: ApplicationStatus): Promise<AdminDriver[]> {
+  const rows = await action<
+    {
+      id: string;
+      name: string;
+      city: string;
+      status: ApplicationStatus;
+      phone: string | null;
+      blocked: boolean;
+      licence: string | null;
+      licence_until: string | null;
+      vehicle_type_id: string | null;
+      registration: string | null;
+      model: string | null;
+      licence_photo: string | null;
+      car_photo: string | null;
+      photo: string | null;
+      note: string | null;
+      since: string;
+      trips: number;
+      complaints: number;
+    }[]
+  >('admin_drivers', { only_status: only });
+  return rows.map(({ licence_until, vehicle_type_id, licence_photo, car_photo, since, ...row }) => ({
+    ...row,
+    licenceUntil: licence_until,
+    vehicle: vehicle_type_id,
+    licencePhoto: licence_photo,
+    carPhoto: car_photo,
+    since: new Date(since),
   }));
 }
-
 // "from" is the status the admin saw, so that two admins do not decide against each other.
-export async function decideSupplier(id: string, from: SupplierStatus, to: SupplierStatus): Promise<void> {
-  const { data, error, status } = await server()
-    .from('suppliers')
-    .update({ status: to })
-    .eq('id', id)
-    .eq('status', from)
-    .select('id');
-  check(error, status);
-  if (!data?.length) throw new AppProblem('Someone else decided about this already.');
+export const decideDriver = (id: string, from: ApplicationStatus, to: ApplicationStatus, note: string) =>
+  action('decide_driver', { driver: id, from_status: from, to_status: to, note });
+
+// Complaints ------------------------------------------------------------------------------------------------
+
+export async function loadAdminComplaints(
+  open: boolean,
+  before?: Date,
+): Promise<{ items: AdminComplaint[]; more: boolean }> {
+  const rows = await action<
+    {
+      id: string;
+      booking_id: string;
+      booking_number: number;
+      reason: Reason;
+      details: string | null;
+      status: 'open' | 'closed';
+      outcome: Outcome | null;
+      answer: string | null;
+      created_at: string;
+      reporter_id: string;
+      reporter_name: string | null;
+      reporter_phone: string | null;
+      reporter_is_customer: boolean;
+      against_id: string;
+      against_name: string | null;
+      against_phone: string | null;
+      against_blocked: boolean;
+      against_complaints: number;
+      against_warnings: number;
+    }[]
+  >('admin_complaints', { only_open: open, before: before?.toISOString() ?? null, size: ADMIN_PAGE + 1 });
+  return {
+    items: rows.slice(0, ADMIN_PAGE).map((row) => ({
+      id: row.id,
+      bookingId: row.booking_id,
+      booking: row.booking_number,
+      reason: row.reason,
+      details: row.details,
+      closed: row.status === 'closed',
+      outcome: row.outcome,
+      answer: row.answer,
+      at: new Date(row.created_at),
+      reporterId: row.reporter_id,
+      reporter: row.reporter_name,
+      reporterPhone: row.reporter_phone,
+      byCustomer: row.reporter_is_customer,
+      againstId: row.against_id,
+      against: row.against_name,
+      againstPhone: row.against_phone,
+      againstBlocked: row.against_blocked,
+      complaints: row.against_complaints,
+      warnings: row.against_warnings,
+    })),
+    more: rows.length > ADMIN_PAGE,
+  };
 }
+export const decideComplaint = (id: string, outcome: Outcome, answer: string) =>
+  action('decide_complaint', { complaint_id: id, outcome, answer });
 
 // Activity log ----------------------------------------------------------------------------------------------
 

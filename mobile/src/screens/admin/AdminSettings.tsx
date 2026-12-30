@@ -13,13 +13,14 @@ import type { Activity, BookingStatus } from '../../types';
 const records: Record<string, string> = {
   profiles: 'Account',
   customers: 'Customer',
-  suppliers: 'Supplier',
+  suppliers: 'Driver account',
   vehicle_types: 'Vehicle type',
   drivers: 'Driver',
   vehicles: 'Vehicle',
   bookings: 'Booking',
   booking_assignments: 'Assignment',
   payments: 'Payment',
+  complaints: 'Complaint',
   admins: 'Admin',
   report: 'Report',
 };
@@ -31,22 +32,23 @@ const actions: Record<string, string> = {
 };
 
 const words = (name: string) => name.replace(/_/g, ' ').replace(/ (id|at)$/, '');
-function valueText(name: string, value: unknown): string {
+function valueText(type: string, name: string, value: unknown): string {
   if (value === null || value === undefined) return 'empty';
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
-  if (typeof value === 'number' && /amount/.test(name)) return rupees(value);
+  if (typeof value === 'number' && /amount|fee/.test(name)) return rupees(value);
   if (name.endsWith('_id')) return String(value).slice(0, 8);
   if (name.endsWith('_at')) return momentText(new Date(String(value)));
-  return statusLabel[value as BookingStatus] ?? String(value);
+  // The status of a driver account or a complaint has its own words.
+  return (/^booking/.test(type) && statusLabel[value as BookingStatus]) || String(value);
 }
-function changesOf({ action, previous, current, changed }: Activity): string[] {
+function changesOf({ type, action, previous, current, changed }: Activity): string[] {
   if (action !== 'update') {
     const values = Object.entries({ ...previous, ...current }).filter(([, value]) => value !== null);
-    return values.map(([name, value]) => `${words(name)}: ${valueText(name, value)}`);
+    return values.map(([name, value]) => `${words(name)}: ${valueText(type, name, value)}`);
   }
   return changed.map((name) =>
     name in current || name in previous
-      ? `${words(name)}: ${valueText(name, previous[name])} → ${valueText(name, current[name])}`
+      ? `${words(name)}: ${valueText(type, name, previous[name])} → ${valueText(type, name, current[name])}`
       : // The log never holds names, numbers or addresses.
         `${words(name)} was changed`,
   );
@@ -69,8 +71,7 @@ export function AdminSettings({ onBack }: { onBack: () => void }) {
       <View style={[styles.card, s.card]}>
         <Text style={s.title}>Security</Text>
         <Text style={[styles.muted, { marginTop: 6, lineHeight: 21 }]}>
-          Your code counts for 12 hours. Blocking someone, deciding about a supplier, taking back a payment and
-          exporting need a code of the last 15 minutes. Please log out on a phone that is not yours.
+          Your code counts for 12 hours. Blocking someone, deciding about a driver and exporting need a code of the last 15 minutes. Please log out on a phone that is not yours.
         </Text>
       </View>
       <Text style={[styles.sectionTitle, { marginTop: 22 }]}>Activity Log</Text>

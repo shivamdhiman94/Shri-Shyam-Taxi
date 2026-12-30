@@ -1,6 +1,6 @@
 import type { ExportRow } from '../api/reports';
 import type { BookingStatus, Report } from '../types';
-import { dateText, rupees, statusLabel, toIndianTime } from './bookingRules';
+import { allStatuses, dateText, rupees, statusLabel, toIndianTime } from './bookingRules';
 
 // The text of the files an admin can export. Nothing here asks the server or the phone.
 
@@ -19,7 +19,7 @@ const tripText = (trip: string) => (trip === 'round_trip' ? 'Round Trip' : 'One 
 
 const HEAD = [
   'Booking ID', 'Posted', 'Status', 'Trip Type', 'Vehicle', 'Pickup Location', 'Drop Location', 'Pickup', 'Return',
-  'Supplier', 'Driver', 'Fare', 'Received Cash', 'Received UPI',
+  'Driver', 'Price', 'Paid', 'Platform Fee', 'For the Driver',
 ];
 export function csvOf(rows: ExportRow[]): string {
   const lines = rows.map((row) =>
@@ -33,11 +33,11 @@ export function csvOf(rows: ExportRow[]): string {
       row.drop_address,
       moment(row.pickup_at),
       moment(row.return_at),
-      row.supplier,
       row.driver,
       row.fare ?? '',
-      row.received_cash,
-      row.received_upi,
+      row.paid,
+      row.platform_fee,
+      row.driver_amount,
     ]
       .map(cell)
       .join(','),
@@ -69,7 +69,7 @@ export function reportPage(report: Report, from: string, to: string, madeAt = ne
   ${table(
     ['Status', 'Bookings'],
     [
-      ...Object.entries(statusLabel).map(([status, label]) => [label, report.statuses[status as BookingStatus]]),
+      ...allStatuses.map((status) => [statusLabel[status], report.statuses[status]]),
       ['All', report.posted],
     ],
   )}
@@ -79,31 +79,22 @@ export function reportPage(report: Report, from: string, to: string, madeAt = ne
     ['Round Trip', report.trips.round_trip],
     ['Completed in this time', report.completed],
     ['Cancelled in this time', report.cancelled],
+    ['Complaints in this time', report.complaints],
   ])}
   <h2>Money</h2>
-  <p>A fare is what a trip costs. Only recorded payments count as received.</p>
+  <p>Payments in the app in this time.</p>
   ${table(['', 'Amount'], [
-    ['Fares of bookings posted', rupees(report.fares_recorded)],
-    ['Fares of completed trips', rupees(report.completed_fares)],
-    ['Received in cash', rupees(report.received_cash)],
-    ['Received by UPI', rupees(report.received_upi)],
-    ['Received, all', rupees(report.received)],
-    ['Refunded', rupees(report.refunded)],
-    [`Not paid yet, completed trips (${report.unpaid_trips})`, rupees(report.unpaid)],
+    ['Paid by customers', rupees(report.paid)],
+    ['Platform fees', rupees(report.fees)],
+    ['For the drivers', rupees(report.driver_amount)],
+    [`Not paid yet, ended trips (${report.unpaid_trips})`, rupees(report.unpaid)],
   ])}
   <h2>Vehicles asked for</h2>
   ${table(['Vehicle', 'Bookings'], report.vehicles.map((one) => [one.name, one.bookings]))}
-  <h2>Suppliers</h2>
-  ${table(
-    ['Supplier', 'Completed', 'Cancelled', 'Fares', 'Recorded as paid'],
-    report.suppliers.map((one) => [
-      one.name, one.completed, one.cancelled, rupees(one.fares), rupees(one.received),
-    ]),
-  )}
   <h2>Drivers</h2>
   ${table(
-    ['Driver', 'Supplier', 'Completed', 'Cancelled'],
-    report.drivers.map((one) => [one.name, one.supplier, one.completed, one.cancelled]),
+    ['Driver', 'Completed', 'Cancelled', 'Earned'],
+    report.drivers.map((one) => [one.name, one.completed, one.cancelled, rupees(one.earned)]),
   )}
   </body></html>`;
 }

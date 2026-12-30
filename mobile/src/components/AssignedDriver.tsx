@@ -6,7 +6,7 @@ import type { Booking } from '../types';
 // Who drives an active booking.
 export function AssignedDriver({ driver }: { driver: Booking['driver'] }) {
   if (driver === null || driver === 'unknown') {
-    return <Text style={styles.muted}>{driver ? 'Could not load driver' : 'Driver not assigned yet'}</Text>;
+    return <Text style={styles.muted}>{driver ? 'Could not load driver' : 'No driver yet'}</Text>;
   }
   return (
     <View>

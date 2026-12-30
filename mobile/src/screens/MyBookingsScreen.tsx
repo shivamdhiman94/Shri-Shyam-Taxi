@@ -23,6 +23,8 @@ type Props = {
   // The sheet with every filter is open.
   filtering: boolean;
   setFiltering: (open: boolean) => void;
+  // Drivers have their trips, and perhaps bookings of their own from before.
+  works: boolean;
   bookingTab: BookingTab;
   setBookingTab: (tab: BookingTab) => void;
   onOpen: (booking: Booking) => void;
@@ -43,7 +45,7 @@ const tabs: BookingTab[] = ['Booking Posted', 'Booking Received'];
 
 export function MyBookingsScreen(p: Props) {
   const { list, notice, filter, setFilter, filtering, setFiltering } = p;
-  const { bookingTab, setBookingTab, onOpen, onChat, onCreate } = p;
+  const { works, bookingTab, setBookingTab, onOpen, onChat, onCreate } = p;
   const { bookings, more, adding, loadMore } = list;
   const posted = bookingTab === 'Booking Posted';
   const all = !isFiltered(filter) && !filter.search.trim();
@@ -51,7 +53,7 @@ export function MyBookingsScreen(p: Props) {
   return (
     <>
       <Header title="Bookings" />
-      <Segment options={tabs} value={bookingTab} onChange={setBookingTab} />
+      {works && <Segment options={tabs} value={bookingTab} onChange={setBookingTab} />}
       <SearchBar
         value={filter.search}
         onChangeText={(search) => setFilter({ ...filter, search })}
@@ -82,7 +84,7 @@ export function MyBookingsScreen(p: Props) {
       {bookings?.length === 0 && (
         <>
           <Text style={[styles.muted, s.empty]}>
-            {!all ? 'No booking found.' : posted ? 'No bookings yet' : 'Bookings assigned to you will appear here.'}
+            {!all ? 'No booking found.' : posted ? 'No bookings yet' : 'Trips appear here when a customer chooses you.'}
           </Text>
           {!all && <Button title="Show All Bookings" onPress={() => setFilter(noFilter)} />}
           {all && posted && onCreate && <Button title="Create Booking" onPress={onCreate} />}

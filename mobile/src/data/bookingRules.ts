@@ -1,5 +1,5 @@
 import { C } from '../theme/colors';
-import type { Booking, BookingFilter, BookingForm, BookingStatus } from '../types';
+import type { Booking, BookingFilter, BookingForm, BookingStatus, Reason } from '../types';
 
 export const emptyForm: BookingForm = {
   trip: 'One Way',
@@ -14,48 +14,51 @@ export const emptyForm: BookingForm = {
 };
 
 export const statusLabel: Record<BookingStatus, string> = {
-  pending: 'Pending',
+  pending: 'Open',
   confirmed: 'Confirmed',
-  assigned: 'Assigned',
+  assigned: 'Driver Chosen',
   on_trip: 'On Trip',
+  payment_due: 'Payment Due',
   completed: 'Completed',
   cancelled: 'Cancelled',
   expired: 'Expired',
 };
-export const allStatuses = Object.keys(statusLabel) as BookingStatus[];
+export const allStatuses = (Object.keys(statusLabel) as BookingStatus[]).filter((status) => status !== 'confirmed');
 type WithStatus = Pick<Booking, 'status'>;
 export const isActive = ({ status }: WithStatus) =>
-  ['pending', 'confirmed', 'assigned', 'on_trip'].includes(status);
+  ['pending', 'assigned', 'on_trip', 'payment_due'].includes(status);
+// Customer and driver know each other, with name and number.
+export const hasDriver = ({ status }: WithStatus) => ['assigned', 'on_trip', 'payment_due'].includes(status);
 const colors: Record<BookingStatus, string> = {
   pending: C.gold,
   confirmed: C.blue,
   assigned: C.teal,
   on_trip: C.teal,
+  payment_due: C.coral,
   completed: C.muted,
   cancelled: C.coral,
   expired: C.coral,
 };
 export const statusColor = ({ status }: WithStatus) => colors[status];
-// The trip that is running, or else the one that starts next.
+// An unpaid trip, or the one that is running, or else the one that starts next.
 export function nextTrip<T extends Pick<Booking, 'status' | 'pickupAt'>>(bookings: T[]): T | null {
-  const [first] = bookings
+  const first = (status: BookingStatus) => (status === 'payment_due' ? 0 : status === 'on_trip' ? 1 : 2);
+  const [trip] = bookings
     .filter(isActive)
     .sort(
-      (one, two) =>
-        Number(two.status === 'on_trip') - Number(one.status === 'on_trip') ||
-        one.pickupAt.getTime() - two.pickupAt.getTime(),
+      (one, two) => first(one.status) - first(two.status) || one.pickupAt.getTime() - two.pickupAt.getTime(),
     );
-  return first ?? null;
+  return trip ?? null;
 }
 // Only decides whether the button is shown. The database decides whether it works.
-export const canCancel = ({ status }: Booking) => ['pending', 'confirmed', 'assigned'].includes(status);
+export const canCancel = ({ status }: Booking) => ['pending', 'assigned'].includes(status);
 
 export const noFilter: BookingFilter = { search: '', statuses: [], trip: null, from: '', to: '' };
 export const isFiltered = (f: BookingFilter) => Boolean(f.statuses.length > 0 || f.trip || f.from || f.to);
 export const statusGroups: { label: string; statuses: BookingStatus[] }[] = [
   { label: 'All', statuses: [] },
-  { label: 'Pending', statuses: ['pending'] },
-  { label: 'Upcoming', statuses: ['confirmed', 'assigned', 'on_trip'] },
+  { label: 'Open', statuses: ['pending'] },
+  { label: 'Upcoming', statuses: ['assigned', 'on_trip', 'payment_due'] },
   { label: 'Past', statuses: ['completed', 'expired'] },
   { label: 'Cancelled', statuses: ['cancelled'] },
 ];
@@ -110,6 +113,16 @@ export function agoText(moment: Date, now = new Date()) {
   if (seconds < 60) return 'just now';
   return seconds < 3600 ? `${Math.floor(seconds / 60)} min ago` : momentText(moment);
 }
+
+// Why someone complains about a trip. The same words as in the database.
+export const reasonLabel: Record<Reason, string> = {
+  behaviour: 'Bad behaviour',
+  unsafe: 'Felt unsafe',
+  late: 'Late or did not come',
+  price: 'Asked for more money',
+  payment: 'Payment problem',
+  other: 'Something else',
+};
 
 // "₹1,25,000"
 export function rupees(amount: number) {

@@ -118,6 +118,38 @@ language sql as $$
   );
 $$;
 
+-- A driver offers a price for a booking.
+create function tests.offer(p_booking text, p_driver text, p_price numeric) returns void
+language plpgsql as $$
+begin
+  perform tests.login(p_driver);
+  perform public.make_offer(tests.id(p_booking), p_price);
+  perform tests.logout();
+end;
+$$;
+
+-- The same, and the customer chooses it.
+create function tests.choose(p_booking text, p_driver text, p_price numeric) returns void
+language plpgsql as $$
+declare
+  v_offer uuid;
+  v_customer uuid;
+begin
+  perform tests.offer(p_booking, p_driver, p_price);
+  select o.id, b.customer_id into v_offer, v_customer
+  from public.booking_offers o
+  join public.bookings b on b.id = o.booking_id
+  join public.drivers d on d.id = o.driver_id
+  where b.id = tests.id(p_booking) and d.supplier_id = tests.id(p_driver);
+  perform set_config('request.jwt.claims', json_build_object(
+    'sub', v_customer, 'role', 'authenticated', 'aal', 'aal1'
+  )::text, true);
+  perform set_config('role', 'authenticated', true);
+  perform public.choose_offer(v_offer, p_price);
+  perform tests.logout();
+end;
+$$;
+
 -- The driver has accepted the trip and arrived at the pickup. The steps themselves are tested in 15_trips_test.sql.
 create function tests.arrive(p_booking text) returns void
 language sql security definer as $$
@@ -136,9 +168,7 @@ begin
     ('customer_a', '911000000001'),
     ('customer_b', '911000000002'),
     ('customer_blocked', '911000000003'),
-    ('supplier_one', '911000000011'),
-    ('supplier_two', '911000000012'),
-    ('supplier_new', '911000000013'),
+    ('driver_new', '911000000013'),
     ('driver_one', '911000000021'),
     ('driver_two', '911000000022'),
     ('admin', '911000000091')
@@ -148,46 +178,53 @@ begin
 
   update public.profiles set full_name = 'Customer A' where id = tests.id('customer_a');
   update public.profiles set full_name = 'Customer B' where id = tests.id('customer_b');
+  update public.profiles p set full_name = x.title
+  from (values ('driver_one', 'Driver One'), ('driver_two', 'Driver Two'), ('driver_new', 'Driver New')) as x (name, title)
+  where p.id = tests.id(x.name);
   update public.profiles set status = 'blocked' where id = tests.id('customer_blocked');
   perform tests.add_authenticator('admin_app', 'admin');
   insert into private.admins (profile_id, authenticator_id) values (tests.id('admin'), tests.id('admin_app'));
 
-  insert into public.suppliers (id, business_name, city, status) values
-    (tests.id('supplier_one'), 'Supplier One Cabs', 'Agra', 'approved'),
-    (tests.id('supplier_two'), 'Supplier Two Cabs', 'Delhi', 'approved'),
-    (tests.id('supplier_new'), 'New Applicant Cabs', 'Delhi', 'pending');
+  -- Drivers work alone: the account ("suppliers") has the id of the person.
+  insert into storage.objects (bucket_id, name, owner_id)
+  select 'driver-papers', tests.id(d.name) || '/' || paper, tests.id(d.name)::text
+  from (values ('driver_one'), ('driver_two'), ('driver_new')) as d (name), (values ('licence.jpg'), ('car.jpg')) as x (paper);
+  insert into public.suppliers (id, business_name, city, status, licence_photo, car_photo)
+  select tests.id(name), title, city, status::public.supplier_status, tests.id(name) || '/licence.jpg', tests.id(name) || '/car.jpg'
+  from (values
+    ('driver_one', 'Driver One', 'Agra', 'approved'),
+    ('driver_two', 'Driver Two', 'Delhi', 'approved'),
+    ('driver_new', 'Driver New', 'Delhi', 'pending')
+  ) as d (name, title, city, status);
 
-  insert into public.drivers (id, supplier_id, profile_id, full_name, phone, license_number) values
-    (tests.id('drv_one'), tests.id('supplier_one'), tests.id('driver_one'), 'Driver One', '+911000000021', 'TEST 0000001'),
-    (tests.id('drv_spare'), tests.id('supplier_one'), null, 'Driver Spare', '+911000000023', null),
-    (tests.id('drv_two'), tests.id('supplier_two'), tests.id('driver_two'), 'Driver Two', '+911000000022', 'TEST 0000002');
+  insert into public.drivers (id, supplier_id, profile_id, full_name, phone, license_number, license_expires_on) values
+    (tests.id('drv_one'), tests.id('driver_one'), tests.id('driver_one'), 'Driver One', '+911000000021', 'TEST 0000001', '2099-01-01'),
+    (tests.id('drv_two'), tests.id('driver_two'), tests.id('driver_two'), 'Driver Two', '+911000000022', 'TEST 0000002', '2099-01-01'),
+    (tests.id('drv_new'), tests.id('driver_new'), tests.id('driver_new'), 'Driver New', '+911000000013', 'TEST 0000003', '2099-01-01');
 
   insert into public.vehicles (id, supplier_id, vehicle_type_id, registration_number, model) values
-    (tests.id('car_one'), tests.id('supplier_one'), 'ertiga', 'TS01AA0001', 'Test Ertiga'),
-    (tests.id('car_two'), tests.id('supplier_two'), 'sedan', 'TS01AA0002', 'Test Sedan');
+    (tests.id('car_one'), tests.id('driver_one'), 'ertiga', 'TS01AA0001', 'Test Ertiga'),
+    (tests.id('car_two'), tests.id('driver_two'), 'ertiga', 'TS01AA0002', 'Test Ertiga'),
+    (tests.id('car_new'), tests.id('driver_new'), 'ertiga', 'TS01AA0003', 'Test Ertiga');
 
   perform tests.add_booking('a_pending', 'customer_a');
   perform tests.add_booking('a_assigned', 'customer_a');
   perform tests.add_booking('a_done', 'customer_a', 1);
-  perform tests.add_booking('b_confirmed', 'customer_b');
+  perform tests.add_booking('b_open', 'customer_b');
   perform tests.add_booking('b_assigned', 'customer_b', 3);
 
-  -- Move the bookings along with the same actions the app will use.
-  perform tests.login_admin();
-  perform public.confirm_booking(tests.id('a_assigned'), 4000);
-  perform public.confirm_booking(tests.id('a_done'), 3000);
-  perform public.confirm_booking(tests.id('b_confirmed'), 2500);
-  perform public.confirm_booking(tests.id('b_assigned'), 6000);
-  perform public.assign_booking(tests.id('a_assigned'), tests.id('supplier_one'), tests.id('drv_one'), tests.id('car_one'));
-  perform public.assign_booking(tests.id('a_done'), tests.id('supplier_one'), tests.id('drv_one'), tests.id('car_one'));
-  perform public.assign_booking(tests.id('b_assigned'), tests.id('supplier_two'), tests.id('drv_two'), tests.id('car_two'));
+  -- Move the bookings along with the same actions the app uses.
+  perform tests.choose('a_done', 'driver_one', 3000);
+  perform tests.arrive('a_done');
+  perform tests.login('driver_one');
   perform public.start_trip(tests.id('a_done'));
-  perform public.complete_trip(tests.id('a_done'));
+  perform public.end_trip(tests.id('a_done'));
+  perform tests.login_server();
+  perform public.record_online_payment(tests.id('a_done'), 3000, 'pay_test_a_done');
   perform tests.logout();
-
-  insert into public.payments (id, booking_id, amount, method, upi_reference) values
-    (tests.id('pay_a'), tests.id('a_assigned'), 1000, 'upi', 'TESTUPI0001'),
-    (tests.id('pay_b'), tests.id('b_assigned'), 500, 'cash', null);
+  perform tests.choose('a_assigned', 'driver_one', 4000);
+  perform tests.choose('b_assigned', 'driver_two', 6000);
+  perform tests.offer('b_open', 'driver_two', 2500);
 
   insert into public.conversations (id, kind, booking_id, driver_id, support_user_id) values
     (tests.id('chat_a'), 'customer_driver', tests.id('a_assigned'), tests.id('drv_one'), null),
@@ -205,7 +242,7 @@ begin
   insert into public.notifications (id, recipient_id, title, body) values
     (tests.id('note_a'), tests.id('customer_a'), 'For A', 'Body'),
     (tests.id('note_b'), tests.id('customer_b'), 'For B', 'Body'),
-    (tests.id('note_one'), tests.id('supplier_one'), 'For supplier one', 'Body');
+    (tests.id('note_one'), tests.id('driver_one'), 'For driver one', 'Body');
   insert into public.push_tokens (token, profile_id, platform) values
     ('test-token-customer-a', tests.id('customer_a'), 'android'),
     ('test-token-customer-b', tests.id('customer_b'), 'android');

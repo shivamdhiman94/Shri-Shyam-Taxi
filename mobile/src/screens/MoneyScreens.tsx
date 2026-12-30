@@ -14,12 +14,14 @@ import { styles } from '../theme/styles';
 import type { Payment } from '../types';
 
 export const paymentText: Record<Payment['status'], string> = {
-  received: 'Received',
+  received: 'Paid',
   refunded: 'Refunded',
   void: 'Entered by mistake',
 };
 
-// The payments that were recorded for the bookings of a customer.
+const methodText: Record<Payment['method'], string> = { online: 'In the app', cash: 'Cash', upi: 'UPI' };
+
+// What a customer paid.
 export function TransactionsScreen({ onBack }: { onBack: () => void }) {
   useBack(onBack);
   const list = usePages(async (last?: Payment) => {
@@ -37,7 +39,7 @@ export function TransactionsScreen({ onBack }: { onBack: () => void }) {
         problem={list.problem}
         loading={!list.items}
         onRetry={() => void list.again()}
-        empty={list.items?.length === 0 && 'No payments recorded yet'}
+        empty={list.items?.length === 0 && 'No payments yet'}
       />
       {list.items?.map((payment) => <PaymentCard key={payment.id} payment={payment} />)}
       {list.more && <Button title={list.adding ? 'Loading...' : 'Load More'} onPress={() => void more()} />}
@@ -53,17 +55,15 @@ export function PaymentCard({ payment, children }: { payment: Payment; children?
         <Text style={[s.amount, payment.status !== 'received' && { color: C.muted }]}>{rupees(payment.amount)}</Text>
       </View>
       <Text style={styles.muted}>
-        {payment.method === 'cash' ? 'Cash' : 'UPI'}
-        {payment.reference && ` • ${payment.reference}`} • {paymentText[payment.status]}
+        {payment.reference?.startsWith('test-') ? 'Test, no real money' : methodText[payment.method]} • {paymentText[payment.status]}
       </Text>
       <Text style={styles.muted}>{momentText(payment.at)}</Text>
-      {payment.note && <Text style={styles.muted}>{payment.note}</Text>}
       {children}
     </View>
   );
 }
 
-// The completed trips of a supplier.
+// The paid trips of a driver.
 export function EarningsScreen({ onBack }: { onBack: () => void }) {
   useBack(onBack);
   const [range, setRange] = useState(() => rangeOf('This month'));
@@ -72,7 +72,7 @@ export function EarningsScreen({ onBack }: { onBack: () => void }) {
     async () => (good ? loadEarnings(range.from, range.to) : []),
     `${range.from} ${range.to}`,
   );
-  const sum = (of: 'fare' | 'received') => list.data?.reduce((all, one) => all + one[of], 0) ?? 0;
+  const sum = (of: 'fare' | 'fee' | 'amount') => list.data?.reduce((all, one) => all + one[of], 0) ?? 0;
   return (
     <>
       <Header title="Earnings" onBack={onBack} />
@@ -90,12 +90,16 @@ export function EarningsScreen({ onBack }: { onBack: () => void }) {
                 <Text style={s.title}>{list.data.length}</Text>
               </View>
               <View style={s.row}>
-                <Text style={s.title}>Fares of these trips</Text>
-                <Text style={s.amount}>{rupees(sum('fare'))}</Text>
+                <Text style={s.title}>Paid by customers</Text>
+                <Text style={s.title}>{rupees(sum('fare'))}</Text>
               </View>
               <View style={s.row}>
-                <Text style={s.title}>Recorded as paid</Text>
-                <Text style={s.amount}>{rupees(sum('received'))}</Text>
+                <Text style={s.title}>Platform fee</Text>
+                <Text style={s.title}>{rupees(sum('fee'))}</Text>
+              </View>
+              <View style={s.row}>
+                <Text style={s.title}>For you</Text>
+                <Text style={s.amount}>{rupees(sum('amount'))}</Text>
               </View>
             </View>
           )}
@@ -109,13 +113,12 @@ export function EarningsScreen({ onBack }: { onBack: () => void }) {
             <View key={one.number} style={[styles.card, s.card]}>
               <View style={s.row}>
                 <Text style={s.title}>ID:{one.number}</Text>
-                <Text style={s.amount}>{rupees(one.fare)}</Text>
+                <Text style={s.amount}>{rupees(one.amount)}</Text>
               </View>
-              <Text style={styles.muted}>{momentText(one.completedAt)}</Text>
-              {one.driver && <Text style={styles.muted}>Driver: {one.driver}</Text>}
-              <Text style={[styles.muted, one.received < one.fare && { color: C.coral }]}>
-                {one.received >= one.fare ? 'Paid' : `${rupees(one.received)} recorded as paid`}
+              <Text style={styles.muted}>
+                {rupees(one.fare)} paid, {rupees(one.fee)} platform fee
               </Text>
+              <Text style={styles.muted}>{momentText(one.paidAt)}</Text>
             </View>
           ))}
         </>

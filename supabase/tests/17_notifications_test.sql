@@ -13,8 +13,7 @@ begin
     with gone as (delete from public.notifications returning *)
     select people.name || ': ' || g.body
     from gone g
-    join unnest(array['customer_a', 'customer_b', 'supplier_one', 'supplier_two', 'supplier_new', 'driver_one',
-      'driver_two', 'admin']) as people (name) on tests.id(people.name) = g.recipient_id;
+    join unnest(array['customer_a', 'customer_b', 'driver_new', 'driver_one', 'driver_two', 'admin']) as people (name) on tests.id(people.name) = g.recipient_id;
 end;
 $$;
 select tests.logout();
@@ -26,65 +25,50 @@ delete from public.notifications;
 
 select tests.login('customer_a');
 insert into public.bookings (trip_type, vehicle_type_id, pickup_address, drop_address, pickup_at, request_id)
-values ('one_way', 'sedan', 'From', 'To', now() + interval '10 hours', tests.id('new'));
+values ('one_way', 'ertiga', 'From', 'To', now() + interval '10 hours', tests.id('new'));
 select tests.logout();
 create function tests.new_booking() returns uuid
 language sql stable security definer as $$ select id from public.bookings where request_id = tests.id('new') $$;
 grant execute on function tests.new_booking() to authenticated;
 
 select bag_eq('select tests.news()', $$ values
-  ('customer_a: We received your booking. We will confirm it soon.'),
-  ('admin: Booking ' || (select booking_number from public.bookings where request_id = tests.id('new')) || ' waits for confirmation.')
-$$, 'a new booking: the customer and the admins');
+  ('customer_a: Your booking is posted. Drivers will send you offers.'),
+  ('driver_one: Someone needs a car like yours. Open the app to offer a price.'),
+  ('driver_two: Someone needs a car like yours. Open the app to offer a price.')
+$$, 'a new booking: the customer and every checked driver with such a car');
 
-select tests.login_admin();
-select public.confirm_booking(tests.new_booking(), 1000);
-select tests.logout();
+create function tests.offer_new(p_driver text, p_price numeric) returns void
+language plpgsql as $$
+begin
+  perform tests.login(p_driver);
+  perform public.make_offer(tests.new_booking(), p_price);
+  perform tests.logout();
+end;
+$$;
+select tests.offer_new('driver_one', 900);
 select bag_eq('select tests.news()',
-  $$ values ('customer_a: Your booking is confirmed. Open the app to see the fare.') $$, 'confirmed: the customer');
-
-select tests.login_admin();
-select public.set_fare(tests.new_booking(), 1200, 1000);
-select tests.logout();
+  $$ values ('customer_a: A driver sent you an offer. Open the app to see it.') $$, 'an offer: the customer');
+select tests.offer_new('driver_one', 900);
+select is_empty('select tests.news()', 'the same offer again notifies nobody');
+select tests.offer_new('driver_one', 800);
+select tests.offer_new('driver_two', 850);
 select bag_eq('select tests.news()',
-  $$ values ('customer_a: The fare has changed. Open the app to see it.') $$, 'another fare: the customer');
+  $$ values ('customer_a: A driver sent you an offer. Open the app to see it.'),
+    ('customer_a: A driver sent you an offer. Open the app to see it.') $$, 'another price, and another driver');
 
-select tests.login_admin();
-select public.assign_booking(tests.new_booking(), tests.id('supplier_one'));
+select tests.login('customer_a');
+select public.choose_offer(o.id, o.price) from public.booking_offers(tests.new_booking()) o where o.driver_name = 'Driver One';
 select tests.logout();
 select bag_eq('select tests.news()', $$ values
-  ('customer_a: Your booking is assigned. The driver follows soon.'),
-  ('supplier_one: A new booking is assigned to you.') $$, 'assigned: the customer and the supplier');
+  ('driver_one: The customer chose you. Open the app to see the trip.'),
+  ('driver_two: This booking is no longer open for offers.')
+$$, 'the choice: both drivers');
 
-select tests.login('supplier_one');
-select public.set_trip_crew(tests.new_booking(), tests.id('drv_one'), tests.id('car_one'));
-select tests.logout();
-select bag_eq('select tests.news()', $$ values
-  ('customer_a: A driver is assigned to your booking.'),
-  ('driver_one: A new trip is assigned to you. Open the app to accept it.'),
-  ('supplier_one: The driver of this booking has changed.') $$, 'a driver: everyone on the booking');
-
-select tests.login_admin();
-update public.bookings set pickup_address = 'Other place' where id = tests.new_booking();
-select tests.logout();
-select bag_eq('select tests.news()', $$ values
-  ('customer_a: The trip details have changed. Open the app to see them.'),
-  ('driver_one: The trip details have changed.'),
-  ('supplier_one: The trip details have changed.') $$, 'another place: everyone on the booking');
-
-select tests.login('driver_one');
-select public.advance_trip(tests.new_booking(), 'accepted');
-select tests.logout();
-select bag_eq('select tests.news()', $$ values
-  ('customer_a: Your driver has accepted the trip.'), ('supplier_one: The driver has accepted the trip.') $$, 'accepted');
-select tests.login('driver_one');
-select public.advance_trip(tests.new_booking(), 'accepted');
-select tests.logout();
-select is_empty('select tests.news()', 'the same step again notifies nobody');
 select tests.login('driver_one');
 select public.advance_trip(tests.new_booking(), 'arriving');
+select public.advance_trip(tests.new_booking(), 'arriving');
 select tests.logout();
-select bag_eq('select tests.news()', $$ values ('customer_a: Your driver is on the way to the pickup.') $$, 'arriving');
+select bag_eq('select tests.news()', $$ values ('customer_a: Your driver is on the way to the pickup.') $$, 'arriving, once');
 select tests.login('driver_one');
 select public.advance_trip(tests.new_booking(), 'arrived');
 select tests.logout();
@@ -94,41 +78,61 @@ select public.start_trip(tests.new_booking());
 select tests.logout();
 select bag_eq('select tests.news()', $$ values ('customer_a: Your trip has started.') $$, 'started');
 select tests.login('driver_one');
-select public.complete_trip(tests.new_booking());
+select public.end_trip(tests.new_booking());
 select tests.logout();
-select bag_eq('select tests.news()', $$ values ('customer_a: Your trip is completed. Thank you.') $$, 'completed');
-
--- Reassigning and cancelling ------------------------------------------------------------------------------------
-
-select tests.login_admin();
-select public.assign_booking(tests.id('a_assigned'), tests.id('supplier_two'), tests.id('drv_two'), tests.id('car_two'));
+select bag_eq('select tests.news()', $$ values ('customer_a: Your trip has ended. Please pay in the app.') $$, 'ended');
+select tests.login_server();
+select public.record_online_payment(id, 800, 'pay_new') from public.bookings where request_id = tests.id('new');
 select tests.logout();
 select bag_eq('select tests.news()', $$ values
-  ('supplier_one: This booking is no longer assigned to you.'),
-  ('driver_one: This trip is no longer assigned to you.'),
-  ('supplier_two: A new booking is assigned to you.'),
-  ('driver_two: A new trip is assigned to you. Open the app to accept it.'),
-  ('customer_a: A driver is assigned to your booking.') $$, 'moved: the old and the new side');
+  ('customer_a: We received your payment. Thank you.'), ('driver_one: The customer has paid.') $$, 'paid: both');
+
+-- Giving back and cancelling ------------------------------------------------------------------------------------
+
+select tests.login('driver_two');
+select public.give_back_trip(tests.id('b_assigned'), 'My car broke down');
+select tests.logout();
+select bag_eq('select tests.news()', $$ values
+  ('customer_b: Your driver cannot come. Other drivers can send you offers again.'),
+  ('driver_one: Someone needs a car like yours. Open the app to offer a price.')
+$$, 'given back: the customer and the other drivers, without the reason');
 select tests.login('customer_a');
 select public.cancel_booking(tests.id('a_assigned'), 'My mother is ill');
 select tests.logout();
-select bag_eq('select tests.news()', $$ values
-  ('customer_a: This booking is cancelled.'), ('supplier_two: This booking is cancelled.'),
-  ('driver_two: This booking is cancelled.'),
-  ('admin: Booking ' || (select booking_number from public.bookings where id = tests.id('a_assigned')) || ' is cancelled.')
-$$, 'cancelled: everyone, without the reason');
-
--- Suppliers ------------------------------------------------------------------------------------------------------------
-
+select bag_eq('select tests.news()',
+  $$ values ('customer_a: This booking is cancelled.'), ('driver_one: This booking is cancelled.') $$,
+  'cancelled: both, without the reason');
 select tests.login('customer_b');
-insert into public.suppliers (business_name, city) values ('B Cabs', 'Agra');
-select tests.logout();
-select bag_eq('select tests.news()', $$ values ('admin: Someone wants to become a supplier.') $$, 'an application');
-select tests.login_admin();
-update public.suppliers set status = 'approved' where id = tests.id('customer_b');
+select public.cancel_booking(tests.id('b_open'), 'x');
 select tests.logout();
 select bag_eq('select tests.news()',
-  $$ values ('customer_b: Your supplier application is approved.') $$, 'and the decision');
+  $$ values ('customer_b: This booking is cancelled.'), ('driver_two: This booking is no longer open for offers.') $$,
+  'cancelled before a choice: also who offered');
+
+-- Drivers and complaints --------------------------------------------------------------------------------------------------
+
+select tests.login_admin();
+select public.decide_driver(tests.id('driver_new'), 'pending', 'approved');
+select tests.logout();
+select bag_eq('select tests.news()', $$ values ('driver_new: You can work as a driver now.') $$, 'an approval');
+select tests.login('driver_new');
+select public.apply_as_driver('Driver New', 'Delhi', 'TEST 0000003', '2099-01-01', 'suv', 'TS01AA0009', 'X',
+  tests.id('driver_new') || '/licence.jpg', tests.id('driver_new') || '/car.jpg');
+select tests.logout();
+select bag_eq('select tests.news()',
+  $$ values ('admin: Someone wants to become a driver. Please check the papers.') $$, 'another car has to be checked');
+select tests.login('customer_a');
+select public.report_problem(tests.id('a_done'), 'behaviour', 'Secret words');
+select tests.logout();
+select bag_eq('select tests.news()',
+  $$ values ('admin: Someone reported a problem with a booking.') $$, 'a complaint: only the admins, without the words');
+select tests.login_admin();
+select public.decide_complaint((select id from public.complaints), 'warned');
+select tests.logout();
+select bag_eq('select tests.news()', $$ values
+  ('customer_a: We looked at your complaint. Open the booking to read more.'),
+  ('driver_one: We got a complaint about you. Please be polite and keep to the agreement, or your account can be blocked.')
+$$, 'a warning: both sides');
 
 -- Chat -------------------------------------------------------------------------------------------------------------------
 
@@ -153,17 +157,6 @@ insert into public.messages (conversation_id, body) values (tests.id('support_a'
 select tests.logout();
 select bag_eq('select tests.news()',
   $$ values ('customer_a: You have a new chat message.') $$, 'an answer goes to the person only');
-
--- Alerts ---------------------------------------------------------------------------------------------------------------------
-
-update public.bookings set pickup_at = now() + interval '90 minutes' where id = tests.id('b_confirmed');
-select tests.logout();
-delete from public.notifications;
-select private.alert_admins();
-select private.alert_admins();
-select bag_eq('select tests.news()', $$ values
-  ('admin: Booking ' || (select booking_number from public.bookings where id = tests.id('b_confirmed')) || ' starts soon and has no driver.')
-$$, 'a booking without a driver close to the pickup alerts the admins once');
 
 -- The queue ------------------------------------------------------------------------------------------------------------------------
 

@@ -10,24 +10,28 @@ create function tests.trip(p_name text, p_posted text, p_ended text, p_status te
 language plpgsql as $$
 begin
   perform tests.add_booking(p_name, 'customer_b', 30 + (select count(*) from public.bookings)::integer);
-  perform tests.login_admin();
-  perform public.confirm_booking(tests.id(p_name), p_fare);
-  if p_status <> 'confirmed' then
-    perform public.assign_booking(tests.id(p_name), tests.id('supplier_two'), tests.id('drv_two'), tests.id('car_two'));
+  if p_status <> 'pending' then
+    perform tests.choose(p_name, 'driver_two', p_fare);
   end if;
-  if p_status = 'completed' then
-    perform public.start_trip(tests.id(p_name));
-    -- Writes another line of history with the same status.
-    perform public.set_fare(tests.id(p_name), p_fare + 100, p_fare);
-    perform public.complete_trip(tests.id(p_name));
-  elsif p_status = 'cancelled' then
+  if p_status = 'cancelled' then
+    perform tests.login_admin();
     perform public.cancel_booking(tests.id(p_name), 'x');
+  elsif p_status <> 'pending' then
+    perform tests.arrive(p_name);
+    perform tests.login('driver_two');
+    perform public.start_trip(tests.id(p_name));
+    perform public.end_trip(tests.id(p_name));
+    if p_status = 'completed' then
+      perform tests.login_server();
+      perform public.record_online_payment(tests.id(p_name), p_fare, 'pay_' || p_name);
+    end if;
   end if;
   perform tests.logout();
   update public.bookings set created_at = tests.ist(p_posted) where id = tests.id(p_name);
   if p_ended is not null then
     update public.booking_status_history set created_at = tests.ist(p_ended)
     where booking_id = tests.id(p_name) and status = p_status::public.booking_status;
+    update public.payments set paid_at = tests.ist(p_ended) where booking_id = tests.id(p_name);
   end if;
 end;
 $$;
@@ -39,53 +43,36 @@ select tests.trip('r1', '2025-03-01 00:00', '2025-03-02 10:00', 'completed', 100
 select tests.trip('r2', '2025-03-01 23:59', '2025-03-31 23:59', 'completed', 2000);
 select tests.trip('r3', '2025-03-10 12:00', '2025-04-01 00:00', 'completed', 4000);
 select tests.trip('r4', '2025-03-10 13:00', '2025-03-11 10:00', 'cancelled', 8000);
-select tests.trip('r5', '2025-03-31 23:59', null, 'confirmed', 16000);
+select tests.trip('r5', '2025-03-31 23:59', null, 'pending', null);
 select tests.trip('r6', '2025-02-28 23:59', '2025-03-01 00:00', 'completed', 500);
-insert into public.payments (booking_id, amount, method, paid_at, status) values
-  (tests.id('r1'), 600, 'cash', tests.ist('2025-03-02 11:00'), 'received'),
-  (tests.id('r1'), 500, 'upi', tests.ist('2025-03-31 23:59'), 'received'),
-  (tests.id('r2'), 100, 'cash', tests.ist('2025-04-01 00:00'), 'received'),
-  (tests.id('r2'), 50, 'cash', tests.ist('2025-03-05 11:00'), 'void'),
-  (tests.id('r2'), 70, 'upi', tests.ist('2025-03-05 11:00'), 'refunded');
+-- Customer B cannot book more until this one is paid, so it is the last.
+select tests.trip('r7', '2025-02-10 12:00', '2025-02-11 12:00', 'payment_due', 700);
 
 select tests.login_admin();
 select results_eq(
-  $$ select r -> 'posted', r -> 'completed', r -> 'cancelled', r -> 'statuses' -> 'confirmed'
+  $$ select r -> 'posted', r -> 'completed', r -> 'cancelled', r -> 'statuses' -> 'pending'
      from tests.report('2025-03-01', '2025-03-31') r $$,
   $$ values ('5'::jsonb, '3'::jsonb, '1'::jsonb, '1'::jsonb) $$,
   'bookings count on the Indian day they were posted, trips on the day they ended'
 );
 select results_eq(
-  $$ select (r ->> 'completed_fares')::numeric, (r ->> 'fares_recorded')::numeric
+  $$ select (r ->> 'paid')::numeric, (r ->> 'fees')::numeric, (r ->> 'driver_amount')::numeric
      from tests.report('2025-03-01', '2025-03-31') r $$,
-  -- r1, r2 and r6 were completed. Posted and not cancelled: r1, r2, r3 and r5.
-  $$ values (3800::numeric, 23300::numeric) $$,
-  'fares count once, although a new fare writes another line of history'
-);
-select results_eq(
-  $$ select (r ->> 'received')::numeric, (r ->> 'received_cash')::numeric, (r ->> 'received_upi')::numeric,
-       (r ->> 'refunded')::numeric from tests.report('2025-03-01', '2025-03-31') r $$,
-  $$ values (1100::numeric, 600::numeric, 500::numeric, 70::numeric) $$,
-  'only recorded payments count as received, on the day of the payment'
+  -- r1, r2 and r6 were paid in this month.
+  $$ values (3500::numeric, 120::numeric, 3380::numeric) $$, 'the fees and the money of the drivers add up'
 );
 select results_eq(
   $$ select (r ->> 'unpaid_trips')::integer, (r ->> 'unpaid')::numeric from tests.report('2025-03-01', '2025-03-31') r $$,
-  $$ values (2, 2600::numeric) $$, 'what is not paid yet: 2000 of r2 and 600 of r6'
-);
-select results_eq(
-  $$ select r -> 'suppliers' from tests.report('2025-03-01', '2025-03-31') r $$,
-  $$ values ('[{"name": "Supplier Two Cabs", "completed": 3, "cancelled": 1, "fares": 3800.00, "received": 1200.00}]'::jsonb) $$,
-  'the numbers of the supplier add up'
+  $$ values (1, 700::numeric) $$, 'what is not paid yet, from any month'
 );
 select results_eq(
   $$ select r -> 'drivers' from tests.report('2025-03-01', '2025-03-31') r $$,
-  $$ values ('[{"name": "Driver Two", "supplier": "Supplier Two Cabs", "completed": 3, "cancelled": 1}]'::jsonb) $$,
-  'and of the driver'
+  $$ values ('[{"name": "Driver Two", "completed": 3, "cancelled": 1, "earned": 3380.00}]'::jsonb) $$, 'the numbers of the driver'
 );
 select is(
-  (select sum((tests.report(day::date, day::date) ->> 'completed_fares')::numeric)
+  (select sum((tests.report(day::date, day::date) ->> 'fees')::numeric)
    from generate_series('2025-03-01'::date, '2025-03-31', interval '1 day') as day),
-  3800::numeric, 'the days of a month add up to the month'
+  120::numeric, 'the days of a month add up to the month'
 );
 select is(
   (select sum((p ->> 'bookings')::integer) || ' in ' || count(*)
@@ -103,10 +90,10 @@ select throws_ok($$ select tests.report(null, '2025-03-01') $$, 'PT400', null, '
 -- Export -------------------------------------------------------------------------------------------------------
 
 select results_eq(
-  $$ select status::text, supplier, driver, fare, received_cash, received_upi
+  $$ select status::text, driver, fare, paid, platform_fee, driver_amount
      from public.export_bookings('2025-03-01', '2025-03-01') $$,
-  $$ values ('completed', 'Supplier Two Cabs', 'Driver Two', 1100::numeric, 600::numeric, 500::numeric),
-    ('completed', 'Supplier Two Cabs', 'Driver Two', 2100, 100, 0) $$,
+  $$ values ('completed', 'Driver Two', 1000::numeric, 1000::numeric, 40::numeric, 960::numeric),
+    ('completed', 'Driver Two', 2000, 2000, 40, 1960) $$,
   'an export has one line for each booking'
 );
 select is(
@@ -114,8 +101,8 @@ select is(
   1::bigint, 'and is written to the activity log'
 );
 
-select tests.login(person, aal) from (values ('supplier_two', 'aal2')) as x (person, aal);
-select throws_ok($$ select tests.report('2025-03-01', '2025-03-31') $$, '42501', null, 'a supplier gets no report');
+select tests.login(person, aal) from (values ('driver_two', 'aal2')) as x (person, aal);
+select throws_ok($$ select tests.report('2025-03-01', '2025-03-31') $$, '42501', null, 'a driver gets no report');
 select throws_ok($$ select * from public.export_bookings('2025-03-01', '2025-03-31') $$, '42501', null, 'and no export');
 
 select * from finish();

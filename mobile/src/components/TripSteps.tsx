@@ -9,9 +9,9 @@ type Props = { progress: Progress; status: BookingStatus; startedAt: Date | null
 
 // What the driver has done so far.
 export function TripSteps({ progress, status, startedAt }: Props) {
-  const started = status === 'on_trip';
+  const started = status === 'on_trip' || status === 'payment_due';
   const steps = [
-    { label: 'Driver accepted', at: progress.acceptedAt, done: progress.acceptedAt !== null },
+    { label: 'Driver chosen', at: progress.acceptedAt, done: progress.acceptedAt !== null },
     { label: 'Driver on the way', at: progress.arrivingAt, done: progress.arrivingAt !== null },
     { label: 'Arrived at pickup', at: progress.arrivedAt, done: progress.arrivedAt !== null },
     { label: 'Trip started', at: startedAt, done: started },

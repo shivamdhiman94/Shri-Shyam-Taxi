@@ -1,4 +1,4 @@
-import type { Contacts, CrewChoice, Dashboard, Earning, Position, Progress, Step } from '../types';
+import type { Contacts, Dashboard, Earning, Position, Progress, Step } from '../types';
 import { action, check } from './action';
 import { server } from './supabase';
 
@@ -7,7 +7,7 @@ const time = (text: string | null) => (text ? new Date(text) : null);
 export const loadMyDashboard = () => action<Dashboard>('my_dashboard');
 export const setAvailable = (available: boolean) => action('set_my_availability', { available });
 
-// Phone numbers come only while the booking is assigned or on trip.
+// Phone numbers come only from the choice of the driver until the trip is paid.
 export async function loadContacts(bookingId: string): Promise<Contacts | null> {
   const [row] = await action<
     {
@@ -36,7 +36,6 @@ export async function loadContacts(bookingId: string): Promise<Contacts | null> 
 export async function loadProgress(bookingId: string): Promise<Progress | null> {
   const [row] = await action<
     {
-      supplier_name: string;
       driver_photo: string | null;
       accepted_at: string | null;
       arriving_at: string | null;
@@ -45,7 +44,6 @@ export async function loadProgress(bookingId: string): Promise<Progress | null> 
   >('trip_progress', { booking_id: bookingId });
   return row
     ? {
-        supplierName: row.supplier_name,
         driverPhoto: row.driver_photo,
         acceptedAt: time(row.accepted_at),
         arrivingAt: time(row.arriving_at),
@@ -56,34 +54,13 @@ export async function loadProgress(bookingId: string): Promise<Progress | null> 
 
 export async function takeStep(bookingId: string, step: Step): Promise<void> {
   if (step === 'start') return action('start_trip', { booking_id: bookingId });
-  if (step === 'complete') return action('complete_trip', { booking_id: bookingId });
+  if (step === 'end') return action('end_trip', { booking_id: bookingId });
   return action('advance_trip', { booking_id: bookingId, step });
 }
 
-// "supplierId" is only for admins. Suppliers always get their own drivers and vehicles.
-export async function loadCrew(bookingId: string, supplierId?: string): Promise<CrewChoice[]> {
-  const rows = await action<
-    {
-      kind: 'driver' | 'vehicle';
-      id: string;
-      name: string;
-      vehicle_type_id: string | null;
-      usual_vehicle_id: string | null;
-      problem: string | null;
-    }[]
-  >('crew_for', { booking_id: bookingId, supplier_id: supplierId ?? null });
-  return rows.map((row) => ({
-    kind: row.kind,
-    id: row.id,
-    name: row.name,
-    vehicle: row.vehicle_type_id,
-    usualVehicleId: row.usual_vehicle_id,
-    problem: row.problem,
-  }));
-}
-
-export const setCrew = (bookingId: string, driverId: string, vehicleId: string) =>
-  action('set_trip_crew', { booking_id: bookingId, driver_id: driverId, vehicle_id: vehicleId });
+// The customer sees the reason, and other drivers can offer a price again.
+export const giveBack = (bookingId: string, reason: string) =>
+  action('give_back_trip', { booking_id: bookingId, reason });
 
 // Where the driver was last, or nothing while no position is shared.
 export async function loadPosition(bookingId: string): Promise<Position | null> {
@@ -130,17 +107,13 @@ export async function loadRunningTrip(): Promise<string | null> {
 
 export async function loadEarnings(from: string, to: string): Promise<Earning[]> {
   const rows = await action<
-    { booking_number: number; completed_at: string; driver_name: string | null; fare: number; received: number }[]
+    { booking_number: number; paid_at: string; fare: number; platform_fee: number; driver_amount: number }[]
   >('my_earnings', { from_date: from, to_date: to });
   return rows.map((row) => ({
     number: row.booking_number,
-    completedAt: new Date(row.completed_at),
-    driver: row.driver_name,
+    paidAt: new Date(row.paid_at),
     fare: row.fare,
-    received: row.received,
+    fee: row.platform_fee,
+    amount: row.driver_amount,
   }));
 }
-
-export type DriverInvite = { driver_id: string; supplier_name: string };
-export const loadInvites = () => action<DriverInvite[]>('my_driver_invites');
-export const acceptInvite = (driverId: string) => action('accept_driver_invite', { driver_id: driverId });

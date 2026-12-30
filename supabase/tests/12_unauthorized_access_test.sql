@@ -1,6 +1,6 @@
 -- Every table, every kind of person who should be kept out, every way of getting in.
 --
--- The target is always customer A, supplier one and what belongs to them. Each outsider tries to read
+-- The target is always customer A, driver one and what belongs to them. Each outsider tries to read
 -- those records, change every single column, delete them, empty the table and add forged ones. They
 -- also try every action on customer A's bookings.
 begin;
@@ -13,9 +13,8 @@ insert into outsiders values
   ('nobody', 'aal2', 'a sign-in without a profile'),
   ('customer_blocked', 'aal1', 'a blocked customer'),
   ('customer_b', 'aal1', 'customer B'),
-  ('supplier_new', 'aal1', 'a supplier who is not approved yet'),
-  ('supplier_two', 'aal1', 'supplier two'),
-  ('driver_two', 'aal1', 'a driver of supplier two'),
+  ('driver_new', 'aal1', 'a driver who is not approved yet'),
+  ('driver_two', 'aal1', 'another driver'),
   ('admin', 'aal1', 'an admin who skipped the second step');
 
 -- The records to protect in each table.
@@ -23,15 +22,17 @@ create temporary table targets (table_name text primary key, records text);
 insert into targets values
   ('public.profiles', $$id = tests.id('customer_a')$$),
   ('public.customers', $$id = tests.id('customer_a')$$),
-  ('public.suppliers', $$id = tests.id('supplier_one')$$),
+  ('public.suppliers', $$id = tests.id('driver_one')$$),
   ('public.vehicle_types', 'true'),
-  ('public.drivers', $$supplier_id = tests.id('supplier_one')$$),
-  ('public.vehicles', $$supplier_id = tests.id('supplier_one')$$),
+  ('public.drivers', $$supplier_id = tests.id('driver_one')$$),
+  ('public.vehicles', $$supplier_id = tests.id('driver_one')$$),
   ('public.bookings', $$customer_id = tests.id('customer_a')$$),
   ('public.booking_assignments', $$booking_id in (tests.id('a_assigned'), tests.id('a_done'))$$),
   ('public.booking_status_history', $$booking_id in (tests.id('a_pending'), tests.id('a_assigned'), tests.id('a_done'))$$),
-  ('public.payments', $$booking_id = tests.id('a_assigned')$$),
-  ('public.notifications', $$recipient_id in (tests.id('customer_a'), tests.id('supplier_one'))$$),
+  ('public.payments', $$booking_id = tests.id('a_done')$$),
+  ('public.booking_offers', $$driver_id = tests.id('drv_one')$$),
+  ('public.complaints', $$booking_id = tests.id('a_done')$$),
+  ('public.notifications', $$recipient_id in (tests.id('customer_a'), tests.id('driver_one'))$$),
   ('public.push_tokens', $$profile_id = tests.id('customer_a')$$),
   ('public.admin_activity', 'true'),
   ('public.trip_locations', $$booking_id = tests.id('a_on_trip')$$),
@@ -61,35 +62,41 @@ union all values
   ('public.suppliers', $$(id, business_name, city) values (tests.id('customer_a'), 'Forged', 'Agra')$$),
   ('public.suppliers', $$(business_name, city, status) values ('Forged', 'Agra', 'approved')$$),
   ('public.vehicle_types', $$(id, name) values ('forged', 'Forged')$$),
-  ('public.drivers', $$(supplier_id, full_name, phone) values (tests.id('supplier_one'), 'Forged', '+911000000055')$$),
-  ('public.vehicles', $$(supplier_id, vehicle_type_id, registration_number) values (tests.id('supplier_one'), 'sedan', 'TS01AA0055')$$),
+  ('public.drivers', $$(supplier_id, full_name, phone) values (tests.id('driver_one'), 'Forged', '+911000000055')$$),
+  ('public.vehicles', $$(supplier_id, vehicle_type_id, registration_number) values (tests.id('driver_one'), 'sedan', 'TS01AA0055')$$),
   ('public.bookings', $$(customer_id, trip_type, vehicle_type_id, pickup_address, drop_address, pickup_at)
     values (tests.id('customer_a'), 'one_way', 'sedan', 'From', 'To', now() + interval '1 day')$$),
-  ('public.booking_assignments', $$(booking_id, supplier_id) values (tests.id('a_pending'), tests.id('supplier_two'))$$),
+  ('public.booking_assignments', $$(booking_id, supplier_id) values (tests.id('a_pending'), tests.id('driver_two'))$$),
   ('public.booking_status_history', $$(booking_id, status) values (tests.id('a_pending'), 'completed')$$),
   ('public.payments', $$(booking_id, amount, method) values (tests.id('a_assigned'), 3000, 'cash')$$),
+  ('public.booking_offers', $$(booking_id, driver_id, vehicle_id, price)
+    values (tests.id('a_pending'), tests.id('drv_two'), tests.id('car_two'), 1)$$),
+  ('public.complaints', $$(booking_id, reporter_id, against_id, reason)
+    values (tests.id('a_done'), tests.id('customer_a'), tests.id('driver_one'), 'late')$$),
   ('public.notifications', $$(recipient_id, title, body) values (tests.id('customer_a'), 'Forged', 'Forged')$$),
   ('public.push_tokens', $$(token, profile_id, platform) values ('test-token-forged', tests.id('customer_a'), 'android')$$),
   ('public.admin_activity', $$(action, record_type, record_key) values ('forged', 'forged', 'forged')$$),
   ('public.trip_locations', $$(booking_id, driver_id, latitude, longitude, recorded_at)
     values (tests.id('a_assigned'), tests.id('drv_one'), 1, 1, now())$$),
   ('public.conversation_reads', $$(conversation_id, profile_id) values (tests.id('support_a'), tests.id('customer_a'))$$),
-  ('public.notification_settings', $$(profile_id, chat) values (tests.id('supplier_one'), false)$$),
-  ('public.conversations', $$(kind, booking_id, supplier_id)
-    values ('customer_supplier', tests.id('a_assigned'), tests.id('supplier_one'))$$),
+  ('public.notification_settings', $$(profile_id, chat) values (tests.id('driver_one'), false)$$),
+  ('public.conversations', $$(kind, booking_id, driver_id)
+    values ('customer_driver', tests.id('a_done'), tests.id('drv_one'))$$),
   ('public.conversations', $$(kind, support_user_id) values ('support', tests.id('customer_a'))$$),
   ('public.messages', $$(conversation_id, body) values (tests.id('chat_a'), 'Forged')$$),
   ('public.messages', $$(conversation_id, body) values (tests.id('support_a'), 'Forged')$$),
   ('public.messages', $$(conversation_id, sender_id, body) values (tests.id('support_b'), tests.id('customer_a'), 'Forged')$$);
 
--- A trip of customer A that is in progress, and an account for supplier one's spare driver.
+-- A trip of customer A that is in progress, one that waits for the payment, and a complaint.
 select tests.add_booking('a_on_trip', 'customer_a', 4);
-select tests.login_admin();
-select public.confirm_booking(tests.id('a_on_trip'), 1000);
-select public.assign_booking(tests.id('a_on_trip'), tests.id('supplier_one'), tests.id('drv_one'), tests.id('car_one'));
+select tests.choose('a_on_trip', 'driver_one', 1000);
+select tests.arrive('a_on_trip');
+select tests.login('driver_one');
 select public.start_trip(tests.id('a_on_trip'));
 select tests.logout();
-insert into auth.users (id, phone, phone_confirmed_at) values (tests.id('driver_spare'), '911000000023', now());
+update private.settings set test_payments = true;
+insert into public.complaints (id, booking_id, reporter_id, against_id, reason)
+values (tests.id('complaint'), tests.id('a_done'), tests.id('customer_a'), tests.id('driver_one'), 'late');
 insert into public.trip_locations (booking_id, driver_id, latitude, longitude, recorded_at)
 values (tests.id('a_on_trip'), tests.id('drv_one'), 27.18, 78.01, now());
 insert into public.conversation_reads (conversation_id, profile_id)
@@ -111,30 +118,31 @@ union all
 select table_name, 'add', format('insert into %s %s', table_name, record) from forgeries
 union all
 select 'actions', attempt, sql from (values
-  ('confirm', $$select public.confirm_booking(tests.id('a_pending'), 1)$$),
-  ('take over', $$select public.assign_booking(tests.id('a_assigned'), tests.id('supplier_two'), tests.id('drv_two'), tests.id('car_two'))$$),
-  ('take back', $$select public.unassign_booking(tests.id('a_assigned'))$$),
-  ('change the driver', $$select public.set_trip_crew(tests.id('a_assigned'), tests.id('drv_spare'), tests.id('car_one'))$$),
+  ('choose a driver', $$select public.choose_offer((select id from public.booking_offers where booking_id = tests.id('a_assigned')), 4000)$$),
+  ('see the offers', $$select * from public.booking_offers(tests.id('a_pending'))$$),
+  ('give the trip back', $$select public.give_back_trip(tests.id('a_assigned'), 'x')$$),
+  ('pay', $$select public.pay_test(tests.id('a_on_trip'))$$),
+  ('report a payment', $$select public.record_online_payment(tests.id('a_on_trip'), 1000, 'pay_x')$$),
+  ('complain', $$select public.report_problem(tests.id('a_assigned'), 'late')$$),
+  ('see complaints', $$select * from public.admin_complaints()$$),
+  ('decide a complaint', $$select public.decide_complaint(tests.id('complaint'), 'none')$$),
+  ('see all drivers', $$select * from public.admin_drivers()$$),
+  ('approve a driver', $$select public.decide_driver(tests.id('driver_new'), 'pending', 'approved')$$),
   ('start', $$select public.start_trip(tests.id('a_assigned'))$$),
-  ('complete', $$select public.complete_trip(tests.id('a_on_trip'))$$),
+  ('end the trip', $$select public.end_trip(tests.id('a_on_trip'))$$),
   ('cancel a pending booking', $$select public.cancel_booking(tests.id('a_pending'))$$),
   ('cancel an assigned booking', $$select public.cancel_booking(tests.id('a_assigned'))$$),
   ('read phone numbers', $$select * from public.trip_details(tests.id('a_assigned'))$$),
-  ('change the fare', $$select public.set_fare(tests.id('a_assigned'), 1, 4000)$$),
   ('move the trip along', $$select public.advance_trip(tests.id('a_assigned'), 'accepted')$$),
   ('see the steps', $$select * from public.trip_progress(tests.id('a_assigned'))$$),
-  ('see free drivers', $$select * from public.crew_for(tests.id('a_assigned'), tests.id('supplier_one'))$$),
   ('list all bookings', $$select * from public.admin_bookings()$$),
   ('see the admin numbers', $$select public.admin_dashboard()$$),
   ('see a report', $$select public.admin_report(current_date, current_date)$$),
   ('export bookings', $$select * from public.export_bookings(current_date, current_date)$$),
-  ('open the chat with the supplier', $$select public.open_chat('customer_supplier', tests.id('a_assigned'))$$),
   ('open the chat with the driver', $$select public.open_chat('customer_driver', tests.id('a_assigned'))$$),
   ('open someone else''s support chat', $$select public.open_chat('support', person_id => tests.id('customer_a'))$$),
-  ('open the chat of another supplier', $$select public.open_chat('supplier_driver', person_id => tests.id('drv_one'))$$),
   ('mark a chat as read', $$select public.mark_chat_read(tests.id('chat_a'))$$),
-  ('see a chat', $$select * from public.my_chats(conversation_id => tests.id('chat_a'))$$),
-  ('accept someone else''s invite', $$select public.accept_driver_invite(tests.id('drv_spare'))$$)
+  ('see a chat', $$select * from public.my_chats(conversation_id => tests.id('chat_a'))$$)
 ) as actions (attempt, sql);
 
 -- Runs one attempt and undoes it. Says whether it got through.
@@ -205,38 +213,35 @@ select bag_eq(
   $$ select tests.readable_by('customer_a') $$,
   $$
     values ('public.profiles'), ('public.customers'), ('public.vehicle_types'), ('public.bookings'),
-      ('public.booking_status_history'), ('public.payments'), ('public.notifications'),
+      ('public.booking_status_history'), ('public.payments'), ('public.complaints'), ('public.notifications'),
       ('public.push_tokens'), ('public.conversations'), ('public.messages'),
       ('public.trip_locations'), ('public.conversation_reads'), ('public.notification_settings')
   $$,
   'customer A can read their own records in these tables'
 );
 select bag_eq(
-  $$ select tests.readable_by('supplier_one') $$,
+  $$ select tests.readable_by('driver_one') $$,
   $$
-    values ('public.suppliers'), ('public.drivers'), ('public.vehicles'), ('public.booking_assignments'),
-      ('public.vehicle_types'), ('public.bookings'), ('public.booking_status_history'),
-      ('public.notifications')
+    values ('public.suppliers'), ('public.drivers'), ('public.vehicles'), ('public.vehicle_types'),
+      ('public.bookings'), ('public.booking_assignments'), ('public.booking_status_history'),
+      ('public.booking_offers'), ('public.notifications'), ('public.conversations'), ('public.messages'),
+      ('public.conversation_reads')
   $$,
-  'supplier one can in these, so between them every table is shown to be readable by the right person'
+  'and driver one in these'
 );
-select is(
-  tests.breaches('public.bookings', 'admin', 'aal2'),
-  'add, change drop_address, change fare_amount, change notes, change pickup_address, change pickup_at, '
-    'change return_at, change trip_type, change vehicle_type_id, read',
-  'an admin who passed the second step can add bookings and change these details'
-);
+select is(tests.breaches('public.bookings', 'admin', 'aal2'), 'read', 'an admin only reads bookings');
 select is(
   tests.breaches('actions', 'admin', 'aal2'),
-  'cancel a pending booking, cancel an assigned booking, change the driver, change the fare, complete, confirm, '
+  'approve a driver, cancel a pending booking, cancel an assigned booking, decide a complaint, '
     'export bookings, list all bookings, move the trip along, open someone else''s support chat, '
-    'read phone numbers, see a report, see free drivers, see the admin numbers, see the steps, start, take back, '
-    'take over',
+    'read phone numbers, see a report, see all drivers, see complaints, see the admin numbers, see the steps, start',
   'an admin who passed the second step can do all of these actions'
 );
 select is(
-  tests.breaches('actions', 'driver_spare', 'aal1'), 'accept someone else''s invite',
-  'and the invited driver can accept their own invite'
+  tests.breaches('actions', 'driver_one', 'aal1'),
+  'complain, end the trip, give the trip back, mark a chat as read, move the trip along, open the chat with the driver, '
+    'read phone numbers, see a chat, see the steps, start',
+  'the driver of the trips can do these'
 );
 
 select * from finish();

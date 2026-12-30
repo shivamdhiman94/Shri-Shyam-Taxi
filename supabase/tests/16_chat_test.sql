@@ -45,83 +45,66 @@ exception when insufficient_privilege then return sqlstate;
 end;
 $$;
 grant execute on all functions in schema tests to authenticated;
+select tests.logout();
 
 -- Opening ----------------------------------------------------------------------------------------------
 
 select is(tests.open(person, kind::public.chat_kind, booking, with_person), answer, what)
 from (values
-  ('customer_a', 'customer_supplier', 'a_assigned', null, 'customer_supplier', 'a customer can write to their supplier'),
-  ('supplier_one', 'customer_supplier', 'a_assigned', null, 'customer_supplier', 'and the supplier to them'),
   ('customer_a', 'customer_driver', 'a_assigned', null, 'customer_driver', 'a customer can write to their driver'),
   ('driver_one', 'customer_driver', 'a_assigned', null, 'customer_driver', 'and the driver to them'),
-  ('supplier_one', 'supplier_driver', null, 'drv_one', 'supplier_driver', 'a supplier can write to their driver'),
-  ('driver_one', 'supplier_driver', null, null, 'supplier_driver', 'and the driver to their supplier'),
-  ('supplier_one', 'support', null, null, 'support', 'a supplier can write to support'),
+  ('driver_one', 'support', null, null, 'support', 'a driver can write to support'),
   ('admin', 'support', null, 'driver_one', 'support', 'an admin can write to anyone from support'),
-  ('customer_b', 'customer_supplier', 'a_assigned', null, 'PT404', 'another customer cannot join'),
-  ('supplier_two', 'customer_supplier', 'a_assigned', null, 'PT404', 'nor another supplier'),
+  ('customer_b', 'customer_driver', 'a_assigned', null, 'PT404', 'another customer cannot join'),
   ('driver_two', 'customer_driver', 'a_assigned', null, 'PT404', 'nor another driver'),
-  ('driver_one', 'customer_supplier', 'a_assigned', null, 'PT404', 'a driver does not get the chat with the supplier'),
-  ('supplier_one', 'customer_driver', 'a_assigned', null, 'PT404', 'nor the supplier that with the driver'),
-  ('supplier_two', 'supplier_driver', null, 'drv_one', 'PT404', 'a supplier cannot write to another supplier''s driver'),
-  ('customer_a', 'supplier_driver', null, 'drv_one', 'PT404', 'nor can a customer without a booking'),
-  ('supplier_one', 'supplier_driver', null, 'drv_spare', 'PT404', 'a driver without a login has no chat'),
+  ('admin', 'customer_driver', 'a_assigned', null, 'PT404', 'nor an admin'),
+  ('driver_two', 'customer_driver', 'b_open', null, 'PT404', 'there is no chat before the customer chose the driver'),
+  ('customer_a', 'customer_driver', 'a_done', null, 'PT404', 'and no new one after the payment'),
+  ('customer_a', 'customer_supplier', 'a_assigned', null, 'PT404', 'the chat with a supplier is not opened any more'),
+  ('driver_one', 'supplier_driver', null, null, 'PT404', 'nor the one of a supplier with a driver'),
+  ('customer_a', 'booking', 'a_assigned', null, 'PT404', 'nor the old group chat'),
   ('customer_a', 'support', null, 'customer_b', 'PT404', 'nobody opens the support chat of someone else'),
-  ('customer_b', 'customer_supplier', 'b_confirmed', null, 'PT404', 'there is no chat before a supplier is assigned'),
-  ('customer_a', 'customer_supplier', 'a_done', null, 'PT404', 'and no new one after the trip'),
-  ('customer_a', 'booking', 'a_assigned', null, 'PT404', 'the old group chat is not opened any more'),
   ('customer_blocked', 'support', null, null, 'PT404', 'a blocked person has no chat')
 ) as attempts (person, kind, booking, with_person, answer, what);
 select tests.logout();
 select is(
-  (select count(*) from public.conversations where kind = 'customer_supplier'), 1::bigint,
+  (select count(*) from public.conversations where booking_id = tests.id('a_assigned')), 1::bigint,
   'both sides get the same chat'
 );
 
 -- Writing and reading ------------------------------------------------------------------------------------
 
 select tests.login('customer_a');
-select is(tests.send(tests.chat('customer_supplier', 'a_assigned')), 'sent', 'the customer writes to the supplier');
-select tests.login('supplier_one');
-select is(tests.send(tests.chat('customer_supplier', 'a_assigned'), 'Welcome'), 'sent', 'the supplier answers');
+select is(tests.send(tests.id('chat_a')), 'sent', 'the customer writes to the driver');
 select tests.login('driver_one');
-select is(tests.send(tests.chat('customer_supplier', 'a_assigned')), '42501', 'the driver cannot write there');
-select is_empty(
-  $$ select 1 from public.messages where conversation_id = tests.chat('customer_supplier', 'a_assigned') $$,
-  'or read it'
-);
+select is(tests.send(tests.id('chat_a'), 'Welcome'), 'sent', 'the driver answers');
+select tests.login('driver_two');
+select is(tests.send(tests.id('chat_a')), '42501', 'another driver cannot write there');
+select is_empty($$ select 1 from public.messages where conversation_id = tests.id('chat_a') $$, 'or read it');
+select throws_ok($$ select public.mark_chat_read(tests.id('chat_a')) $$, 'PT404', null, 'or mark it as read');
 select tests.login_admin();
-select is_empty(
-  $$ select 1 from public.messages where conversation_id = tests.chat('customer_supplier', 'a_assigned') $$,
-  'admins read only support chats'
-);
-select is(tests.unread('customer_a', tests.chat('customer_supplier', 'a_assigned')), 1::bigint, 'one is new for the customer');
-select is(tests.unread('supplier_one', tests.chat('customer_supplier', 'a_assigned')), 1::bigint, 'and one for the supplier');
-select public.mark_chat_read(tests.chat('customer_supplier', 'a_assigned'));
-select is(tests.unread('supplier_one', tests.chat('customer_supplier', 'a_assigned')), 0::bigint, 'none after reading');
+select is_empty($$ select 1 from public.messages where conversation_id = tests.id('chat_a') $$, 'admins read only support chats');
+select is(tests.unread('customer_a', tests.id('chat_a')), 1::bigint, 'one is new for the customer');
+select is(tests.unread('driver_one', tests.id('chat_a')), 2::bigint, 'and two for the driver');
+select public.mark_chat_read(tests.id('chat_a'));
+select is(tests.unread('driver_one', tests.id('chat_a')), 0::bigint, 'none after reading');
 select tests.login('customer_a');
 select is(
-  (select others_read_at is not null from public.my_chats(conversation_id => tests.chat('customer_supplier', 'a_assigned'))),
+  (select others_read_at is not null from public.my_chats(conversation_id => tests.id('chat_a'))),
   true, 'the customer sees that it was read'
 );
 select results_eq(
-  $$ select title, received, last_body, last_is_mine, is_open from public.my_chats()
-     where kind = 'customer_supplier' $$,
-  $$ values ('Supplier One Cabs', false, 'Welcome', false, true) $$, 'the list shows the other side and the last message'
+  $$ select title, received, last_is_mine, is_open from public.my_chats(conversation_id => tests.id('chat_a')) $$,
+  $$ values ('Driver One', false, false, true) $$, 'the list shows the other side'
 );
-select tests.login('supplier_one');
+select tests.login('driver_one');
 select results_eq(
-  $$ select title, received from public.my_chats() where kind = 'customer_supplier' $$,
-  $$ values ('Customer A', true) $$, 'also for the supplier'
+  $$ select title, received from public.my_chats(conversation_id => tests.id('chat_a')) $$,
+  $$ values ('Customer A', true) $$, 'also for the driver'
 );
 select throws_ok(
-  $$ select public.mark_chat_read(tests.chat('customer_driver', 'a_assigned')) $$, 'PT404', null,
-  'nobody marks a chat of others as read'
-);
-select throws_ok(
-  $$ insert into public.conversation_reads (conversation_id, profile_id)
-     values (tests.chat('customer_supplier', 'a_assigned'), tests.id('customer_a')) $$,
-  '42501', null, 'or in the name of someone else'
+  $$ insert into public.conversation_reads (conversation_id, profile_id) values (tests.id('chat_a'), tests.id('customer_a')) $$,
+  '42501', null, 'nobody reads in the name of someone else'
 );
 
 -- Retries, limits and time ----------------------------------------------------------------------------------
@@ -179,15 +162,10 @@ select is(
   (select count(*) from storage.objects where bucket_id = 'chat-images' and split_part(name, '/', 1) = tests.id('support_a')::text),
   1::bigint, 'an admin sees images of support chats'
 );
-
--- When the booking changes hands or ends -------------------------------------------------------------------------
-
-select public.assign_booking(tests.id('a_assigned'), tests.id('supplier_two'), tests.id('drv_two'), tests.id('car_two'));
 select tests.login('supplier_one');
 select is_empty($$ select 1 from public.my_chats() where kind = 'customer_supplier' $$, 'the old supplier loses the chat');
 select tests.login('customer_a');
 select is(tests.send(tests.chat('customer_supplier', 'a_assigned')), '42501', 'the customer can no longer write to them');
-select is(tests.open('supplier_two', 'customer_supplier', 'a_assigned'), 'customer_supplier', 'the new one gets a new chat');
 select is(
   (select count(*) from public.messages m join public.conversations c on c.id = m.conversation_id
    where c.kind = 'customer_supplier'),
@@ -195,18 +173,6 @@ select is(
 );
 select public.cancel_booking(tests.id('a_assigned'), 'x') from (select tests.login('customer_a')) as x;
 select tests.login('supplier_two');
-select is(
-  (select is_open from public.my_chats(conversation_id => (
-    select id from public.conversations where kind = 'customer_supplier'
-  ))),
-  false, 'the chat closes with the booking'
-);
-select is(
-  (select title from public.my_chats(conversation_id => (
-    select id from public.conversations where kind = 'customer_supplier'
-  ))),
-  'Customer', 'and no longer shows the name of the customer'
-);
 
 -- Old group chats --------------------------------------------------------------------------------------------------
 
@@ -232,8 +198,8 @@ select bag_eq(
 );
 select bag_eq(
   $$ select id, public, file_size_limit from storage.buckets $$,
-  $$ values ('driver-photos', false, 3145728::bigint), ('chat-images', false, 5242880::bigint) $$,
-  'both folders for files are private and limited in size'
+  $$ values ('driver-photos', false, 3145728::bigint), ('chat-images', false, 5242880::bigint), ('driver-papers', false, 5242880::bigint) $$,
+  'all folders for files are private and limited in size'
 );
 
 select * from finish();

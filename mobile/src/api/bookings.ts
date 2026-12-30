@@ -1,5 +1,5 @@
 import { currentAccount } from '../auth/auth';
-import { fromIndianTime } from '../data/bookingRules';
+import { fromIndianTime, hasDriver } from '../data/bookingRules';
 import type { Booking, BookingDetails, BookingFilter, BookingForm, BookingStatus, Driver } from '../types';
 import { failed } from './account';
 import { AppProblem, NO_CONNECTION, server } from './supabase';
@@ -16,14 +16,15 @@ type Row = {
   pickup_at: string;
   return_at: string | null;
   fare_amount: number | null;
+  platform_fee: number | null;
   notes: string | null;
 };
 const COLUMNS =
   'id, customer_id, booking_number, status, trip_type, vehicle_type_id, pickup_address, drop_address, ' +
-  'pickup_at, return_at, fare_amount, notes';
+  'pickup_at, return_at, fare_amount, platform_fee, notes';
 export const PAGE = 20;
 
-const toBooking = async (row: Row): Promise<Booking> => ({
+const toBooking = async (row: Row, offers = 0): Promise<Booking> => ({
   id: row.id,
   number: row.booking_number,
   status: row.status,
@@ -34,10 +35,19 @@ const toBooking = async (row: Row): Promise<Booking> => ({
   pickupAt: new Date(row.pickup_at),
   returnAt: row.return_at ? new Date(row.return_at) : null,
   fare: row.fare_amount,
+  fee: row.platform_fee,
   notes: row.notes,
   own: row.customer_id === currentAccount()?.id,
-  driver: ['assigned', 'on_trip'].includes(row.status) ? await loadDriver(row.id) : null,
+  offers,
+  driver: hasDriver(row) ? await loadDriver(row.id) : null,
 });
+
+// How many offers each own open booking has. Without an answer, the list still opens.
+async function loadOfferCounts(rows: Row[]): Promise<Map<string, number>> {
+  if (!rows.some((row) => row.status === 'pending')) return new Map();
+  const { data } = await server().rpc('my_offer_counts');
+  return new Map(((data ?? []) as { booking_id: string; offers: number }[]).map((one) => [one.booking_id, one.offers]));
+}
 
 // Asks for the name and the car only, so the phone number of the driver is not sent to the phone.
 async function loadDriver(bookingId: string): Promise<Driver | null | 'unknown'> {
@@ -73,9 +83,9 @@ function searchFor(text: string): string {
 
 type Page = { bookings: Booking[]; more: boolean };
 
-// The bookings the person made, or with "received" those assigned to them, the newest first. "before" is the number of
+// The bookings the person made, or with "received" those whose customer chose them, the newest first. "before" is the number of
 // the last one that is already shown, so nothing is skipped or shown twice when a new booking arrives in between.
-// Suppliers, drivers and admins may read more than their own, so the owner is always named.
+// Drivers and admins may read more than their own, so the owner is always named.
 export async function loadBookings(
   customerId: string,
   filter: BookingFilter,
@@ -99,7 +109,12 @@ export async function loadBookings(
     .limit(limit + 1)
     .overrideTypes<Row[], { merge: false }>();
   if (error) throw failed(status);
-  return { bookings: await Promise.all(data.slice(0, limit).map(toBooking)), more: data.length > limit };
+  const rows = data.slice(0, limit);
+  const offers = received ? new Map<string, number>() : await loadOfferCounts(rows);
+  return {
+    bookings: await Promise.all(rows.map((row) => toBooking(row, offers.get(row.id)))),
+    more: data.length > limit,
+  };
 }
 
 // One booking with its history, or nothing when the person may not see it.
@@ -144,7 +159,7 @@ let request: { customerId: string; id: string } | null = null;
 const newRequestId = () =>
   'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
-const isSame = (saved: Row, sent: Omit<Row, 'id' | 'customer_id' | 'booking_number' | 'status' | 'fare_amount'>) => {
+const isSame = (saved: Row, sent: Omit<Row, 'id' | 'customer_id' | 'booking_number' | 'status' | 'fare_amount' | 'platform_fee'>) => {
   const moment = (text: string | null) => (text ? new Date(text).getTime() : null);
   return (
     saved.trip_type === sent.trip_type &&
@@ -202,11 +217,8 @@ export async function postBooking(customerId: string, form: BookingForm): Promis
         'Post again only if you need a second one.',
     );
   }
-  if (error.code === 'PT409') {
-    throw new AppProblem(
-      'You already have 5 open bookings. You can book again when one of them is completed or cancelled.',
-    );
-  }
+  // Too many open bookings, or an unpaid trip.
+  if (error.code === 'PT409') throw new AppProblem(`${error.message}.`);
   if (error.code === '42501') throw new AppProblem('The booking was not accepted. Please check the details.');
   // Without an answer, or with an error of the server itself, nobody knows whether it was saved. Trying again is safe.
   throw status === 0 || status >= 500 ? new AppProblem(NO_CONNECTION) : failed(status);

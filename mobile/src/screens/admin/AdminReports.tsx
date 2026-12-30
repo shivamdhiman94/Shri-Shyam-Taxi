@@ -105,42 +105,25 @@ function Numbers({ report, period, setPeriod }: NumbersProps) {
       </Card>
       <Card title="Money">
         <Text style={[styles.muted, { marginTop: 4 }]}>
-          A fare is what a trip costs. Only recorded payments count as received.
+          Payments in the app in this time. The platform fee is yours, the rest belongs to the drivers.
         </Text>
-        <Row label="Fares of bookings posted" value={rupees(report.fares_recorded)} />
-        <Row label={`Fares of completed trips (${report.completed})`} value={rupees(report.completed_fares)} />
-        <Row label="Received in cash" value={rupees(report.received_cash)} />
-        <Row label="Received by UPI" value={rupees(report.received_upi)} />
-        <Row label="Received, all" value={rupees(report.received)} strong />
-        <Row label="Refunded" value={rupees(report.refunded)} />
-        <Row label={`Not paid yet, completed trips (${report.unpaid_trips})`} value={rupees(report.unpaid)} />
+        <Row label="Paid by customers" value={rupees(report.paid)} />
+        <Row label="Platform fees" value={rupees(report.fees)} strong />
+        <Row label="For the drivers" value={rupees(report.driver_amount)} />
+        <Row label={`Not paid yet, ended trips (${report.unpaid_trips})`} value={rupees(report.unpaid)} />
       </Card>
       <Card title="Trips that ended">
         <Row label="Completed" value={String(report.completed)} />
         <Row label="Cancelled" value={String(report.cancelled)} />
-      </Card>
-      <Card title="Suppliers">
-        {report.suppliers.length === 0 && <Text style={styles.muted}>Nothing in this time</Text>}
-        {report.suppliers.map((one, i) => (
-          <View key={i} style={[s.person, i > 0 && s.line]}>
-            <Text style={s.name}>{one.name}</Text>
-            <Text style={styles.muted}>
-              {one.completed} completed, {one.cancelled} cancelled
-            </Text>
-            <Text style={styles.muted}>
-              Fares {rupees(one.fares)}, recorded as paid {rupees(one.received)}
-            </Text>
-          </View>
-        ))}
+        <Row label="Complaints" value={String(report.complaints)} />
       </Card>
       <Card title="Drivers">
         {report.drivers.length === 0 && <Text style={styles.muted}>Nothing in this time</Text>}
         {report.drivers.map((one, i) => (
           <View key={i} style={[s.person, i > 0 && s.line]}>
             <Text style={s.name}>{one.name}</Text>
-            <Text style={styles.muted}>{one.supplier}</Text>
             <Text style={styles.muted}>
-              {one.completed} completed, {one.cancelled} cancelled
+              {one.completed} completed, {one.cancelled} cancelled, earned {rupees(one.earned)}
             </Text>
           </View>
         ))}

@@ -60,17 +60,18 @@ select is(
   1::bigint, 'the assigned driver can write to the customer'
 );
 
-select tests.login_admin();
-select public.assign_booking(tests.id('a_assigned'), tests.id('supplier_two'), tests.id('drv_two'), tests.id('car_two'));
+savepoint given_back;
 select tests.login('driver_one');
+select public.give_back_trip(tests.id('a_assigned'), 'Car broke down');
 select is_empty(
   $$ select 1 from public.messages where conversation_id = tests.id('chat_a') $$,
-  'when the booking moves to someone else, the old driver can no longer read the chat'
+  'after giving the trip back, the driver can no longer read the chat'
 );
 select throws_ok(
   $$ insert into public.messages (conversation_id, body) values (tests.id('chat_a'), 'Hello') $$,
   '42501', null, 'nor write in it'
 );
+rollback to given_back;
 select tests.login('driver_two');
 select is_empty(
   $$ select 1 from public.messages where conversation_id = tests.id('chat_a') $$,

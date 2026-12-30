@@ -23,11 +23,9 @@ export function DeleteAccountScreen({ role, onDelete, onDeleted, onBack }: Props
       title: 'What is deleted',
       text:
         'Your name, mobile number and city, your chats and pictures, your notifications and your login. ' +
-        (role === 'supplier'
-          ? 'Also your business name and the drivers you added, with their numbers, licences and photos.'
-          : role === 'driver'
-            ? 'Also your licence and photo. Your supplier sees only "Deleted driver".'
-            : 'Also the addresses and notes in your bookings.'),
+        (role === 'driver'
+          ? 'Also your licence, your car, your papers and photo, and your open offers.'
+          : 'Also the addresses and notes in your bookings.'),
     },
     {
       title: 'What we keep',
@@ -40,7 +38,7 @@ export function DeleteAccountScreen({ role, onDelete, onDeleted, onBack }: Props
       text:
         role === 'customer'
           ? 'Open bookings must be finished or cancelled first.'
-          : 'Open trips must be finished first, or given to someone else by our office.',
+          : 'Open trips must be finished and paid first, or given back.',
     },
   ];
   const ask = () =>

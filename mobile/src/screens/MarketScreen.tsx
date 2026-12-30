@@ -35,6 +35,8 @@ type Props = {
   onViewAll: () => void;
   // Missing for people who cannot book.
   onCreate?: () => void;
+  // For drivers, who look for bookings.
+  onFind?: () => void;
 };
 
 const quick: { icon: IconName; label: string; page: InfoPage }[] = [
@@ -46,7 +48,7 @@ const SHOWN = 3;
 
 export function MarketScreen(p: Props) {
   const { name, bookings, notice, search, setSearch, onSearch, onFilter, onOpen, onViewAll, onCreate } = p;
-  const { stats, hasNews, onNotifications, onInfo, onAdmin, children } = p;
+  const { stats, hasNews, onNotifications, onInfo, onAdmin, onFind, children } = p;
   const trip = nextTrip(bookings ?? []);
   return (
     <>
@@ -73,7 +75,15 @@ export function MarketScreen(p: Props) {
           accessibilityLabel={`Your trip to ${trip.to}, ${momentText(trip.pickupAt)}. See trip`}
           onPress={() => onOpen(trip)}
         >
-          <Text style={s.when}>{trip.status === 'on_trip' ? 'On the road now' : momentText(trip.pickupAt)}</Text>
+          <Text style={s.when}>
+            {trip.status === 'payment_due'
+              ? trip.own
+                ? 'Please pay for this trip'
+                : 'Waiting for the payment'
+              : trip.status === 'on_trip'
+                ? 'On the road now'
+                : momentText(trip.pickupAt)}
+          </Text>
           <Text style={s.place} numberOfLines={3}>
             {shortPlace(trip.to)}
           </Text>
@@ -81,7 +91,15 @@ export function MarketScreen(p: Props) {
           <Car />
           <View style={s.driver}>
             <View style={{ flex: 1 }}>
-              <Text style={s.driverName}>{driverOf(trip)?.name ?? statusLabel[trip.status]}</Text>
+              <Text style={s.driverName}>
+                {trip.own && trip.status === 'pending'
+                  ? trip.offers === 0
+                    ? 'Waiting for offers'
+                    : trip.offers === 1
+                      ? '1 driver sent an offer'
+                      : `${trip.offers} drivers sent offers`
+                  : (driverOf(trip)?.name ?? statusLabel[trip.status])}
+              </Text>
               <Text style={styles.muted}>
                 {[driverOf(trip)?.car, vehicleName(trip.vehicle)].filter(Boolean).join(', ')}
               </Text>
@@ -93,12 +111,13 @@ export function MarketScreen(p: Props) {
       ) : (
         <>
           <Text style={s.when}>Travel Safe, Travel Smart</Text>
-          <Text style={s.place}>{onCreate ? 'Where do you\nwant to go?' : onAdmin ? 'Shri Shyam\nTaxi' : 'No trip\nright now'}</Text>
+          <Text style={s.place}>{onCreate ? 'Where do you\nwant to go?' : onAdmin ? 'Shri Shyam\nTaxi' : 'Find your\nnext trip'}</Text>
           <Car />
         </>
       )}
 
       {onCreate && <BigButton title="Book a new taxi" onPress={onCreate} />}
+      {onFind && <BigButton title="Find open bookings" onPress={onFind} />}
       {onAdmin && <BigButton title="Open Admin Panel" onPress={onAdmin} />}
       {children && <View style={{ marginTop: 14 }}>{children}</View>}
 
@@ -154,7 +173,7 @@ export function MarketScreen(p: Props) {
       </View>
       {bookings?.length === 0 && (
         <Text style={[styles.muted, s.empty]}>
-          {onAdmin ? 'You find all bookings in the admin panel.' : 'No bookings yet'}
+          {onAdmin ? 'You find all bookings in the admin panel.' : onFind ? 'No trips yet' : 'No bookings yet'}
         </Text>
       )}
     </>

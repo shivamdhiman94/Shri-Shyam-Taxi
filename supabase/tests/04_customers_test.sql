@@ -12,7 +12,7 @@ select bag_eq(
   'customer A reads exactly their own three bookings'
 );
 select is_empty(
-  $$ select 1 from public.bookings where id in (tests.id('b_confirmed'), tests.id('b_assigned')) $$,
+  $$ select 1 from public.bookings where id in (tests.id('b_open'), tests.id('b_assigned')) $$,
   'asking for customer B''s bookings by id returns nothing'
 );
 select is_empty(
@@ -41,7 +41,7 @@ select is_empty(
 select results_eq(
   $$ select driver_name, driver_phone, vehicle_registration, amount_due
      from public.trip_details(tests.id('a_assigned')) $$,
-  $$ values ('Driver One', '+911000000021', 'TS01AA0001', 3000::numeric) $$,
+  $$ values ('Driver One', '+911000000021', 'TS01AA0001', 4000::numeric) $$,
   'on an assigned booking the customer sees the driver, the car and what is left to pay'
 );
 select results_eq(
@@ -90,23 +90,12 @@ select throws_ok(
      values ('one_way', 'bus', 'From', 'To', now() + interval '1 day') $$,
   '42501', null, 'a customer cannot book a vehicle type that is switched off'
 );
-
--- Changing ------------------------------------------------------------------------------------
-
-select is(
-  tests.rows($$ update public.bookings set notes = 'Changed', drop_address = 'Changed' $$),
-  0::bigint, 'a customer cannot edit any booking, not even their own'
-);
-select is(
-  tests.rows($$ update public.bookings set fare_amount = 1 where id = tests.id('a_assigned') $$),
-  0::bigint, 'a customer cannot change the fare'
-);
 select throws_ok(
   $$ update public.bookings set status = 'completed' where id = tests.id('a_assigned') $$,
   '42501', null, 'a customer cannot change the status directly'
 );
 select throws_ok(
-  $$ update public.bookings set customer_id = tests.id('customer_a') where id = tests.id('b_confirmed') $$,
+  $$ update public.bookings set customer_id = tests.id('customer_a') where id = tests.id('b_open') $$,
   '42501', null, 'a customer cannot take over someone else''s booking'
 );
 select throws_ok(
@@ -128,10 +117,6 @@ select is(
 select throws_ok(
   $$ insert into public.payments (booking_id, amount, method) values (tests.id('a_assigned'), 4000, 'cash') $$,
   '42501', null, 'a customer cannot record a payment'
-);
-select is(
-  tests.rows($$ update public.payments set status = 'refunded' $$),
-  0::bigint, 'a customer cannot mark a payment as refunded'
 );
 select throws_ok(
   $$ update public.payments set amount = 9999 $$,
@@ -161,23 +146,12 @@ select is(
   tests.rows($$ update public.vehicle_types set is_active = false $$),
   0::bigint, 'a customer cannot switch off vehicle types'
 );
-
--- Actions -------------------------------------------------------------------------------------
-
-select throws_ok(
-  $$ select public.confirm_booking(tests.id('a_pending'), 1) $$,
-  '42501', null, 'a customer cannot confirm a booking'
-);
-select throws_ok(
-  $$ select public.assign_booking(tests.id('b_confirmed'), tests.id('supplier_one')) $$,
-  '42501', null, 'a customer cannot assign a booking through the action either'
-);
 select throws_ok(
   $$ select public.start_trip(tests.id('a_assigned')) $$,
   'PT404', null, 'a customer cannot start their own trip'
 );
 select throws_ok(
-  $$ select public.cancel_booking(tests.id('b_confirmed'), 'Not mine') $$,
+  $$ select public.cancel_booking(tests.id('b_open'), 'Not mine') $$,
   'PT404', null, 'a customer cannot cancel someone else''s booking'
 );
 select throws_ok(
@@ -217,7 +191,7 @@ select tests.login_admin();
 select tests.rows($$ update public.profiles set status = 'blocked' where id = tests.id('customer_b') $$);
 select tests.login('customer_b');
 select throws_ok(
-  $$ select public.cancel_booking(tests.id('b_confirmed')) $$,
+  $$ select public.cancel_booking(tests.id('b_open')) $$,
   'PT404', null, 'a blocked customer cannot cancel even their own booking'
 );
 rollback to blocked;
@@ -226,13 +200,13 @@ rollback to blocked;
 
 select tests.logout();
 select results_eq(
-  $$ select status::text, fare_amount, customer_id, notes from public.bookings where id = tests.id('b_confirmed') $$,
-  $$ values ('confirmed', 2500::numeric, tests.id('customer_b'), null::text) $$,
+  $$ select status::text, fare_amount, customer_id, notes from public.bookings where id = tests.id('b_open') $$,
+  $$ values ('pending', null::numeric, tests.id('customer_b'), null::text) $$,
   'customer B''s booking is exactly as it was'
 );
 select results_eq(
   $$ select amount, status::text from public.payments order by amount $$,
-  $$ values (500::numeric, 'received'), (1000::numeric, 'received') $$,
+  $$ values (3000::numeric, 'received') $$,
   'the payments are exactly as they were'
 );
 

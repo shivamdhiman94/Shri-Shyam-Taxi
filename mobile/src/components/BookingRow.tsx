@@ -41,7 +41,11 @@ export function BookingRow({ booking: b, onOpen, children }: Props) {
               {b.trip === 'Round Trip' && ', Round Trip'}
             </Text>
             {b.fare !== null && <Text style={s.fare}>{rupees(b.fare)}</Text>}
-            {b.status === 'pending' && <Text style={s.soon}>Fare soon</Text>}
+            {b.status === 'pending' && (
+              <Text style={[s.soon, b.offers > 0 && { color: C.gold }]}>
+                {b.offers === 0 ? 'No offers yet' : b.offers === 1 ? '1 offer' : `${b.offers} offers`}
+              </Text>
+            )}
           </View>
           {back && (
             <Text style={[styles.muted, { marginTop: 4 }]}>
