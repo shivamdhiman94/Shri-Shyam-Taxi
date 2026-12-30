@@ -10,7 +10,7 @@ The screens, the database and the main features are built. The app is **not live
 | Part | State |
 |---|---|
 | Design and screens | Done |
-| Database, access rules and actions | Done, 16 migrations. The test project has the first 15, the real one the first 8 |
+| Database, access rules and actions | Done, 16 migrations. The test project has all 16, the real one the first 8 |
 | Login with mobile number and OTP, no password | Built. Real SMS is not connected |
 | Bookings, admin panel, trips, chat, reports | Built, tested in a browser |
 | Notifications | The list in the app works. Push to the phone is not set up |
@@ -189,9 +189,8 @@ This changes the real database, so it needs the owner's separate approval.
 | Privacy policy | Draft written. The owner checks it and adds the legal name and address |
 | Build or hide unfinished items | My Network, Offers & Contest, Language, Car Insurance and the Google and Apple login are hidden until they are built |
 | UPI ID on the page Payment Methods | Customers must know where to pay |
-| App icon and start picture | Done. The Toyota mark on the car picture still has to go |
+| App icon and start picture | Done. The car pictures show no maker's mark |
 | Second security review | The first one is older than Steps 3 to 7 |
-| Update the main README | It still says there is no backend |
 
 **Finished when:** every button opens something real, and the security review has no open problem.
 

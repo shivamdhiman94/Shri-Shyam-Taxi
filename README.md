@@ -1,37 +1,20 @@
- # Shri Shyam Taxi — Phase 1 UI/UX Starter
+# Shri Shyam Taxi
 
-An Android and iOS taxi marketplace app built with React Native + Expo from one shared codebase. Mobile only: there is no admin website. Admin / Owner features belong inside the app, shown by user role.
+A taxi booking app for Android and iPhone, for customers, suppliers, drivers and admins. Everyone uses the same app and
+sees only their own part. Built with Expo (React Native) and Supabase.
 
-## Project structure
+| Folder | What |
+|---|---|
+| [mobile](mobile/README.md) | The app |
+| [supabase](supabase/README.md) | Database, access rules, server functions and their tests |
+| [website](website) | Privacy policy and account deletion pages for the stores. Not online yet |
+| [docs](docs) | Plan, rules and guides |
+| `admin`, `shared` | An early prototype. Not used by the app |
 
-- `mobile/` — Expo + React Native + TypeScript app (customer/supplier UI prototype)
-- `shared/` — shared vehicle options, booking types and brand constants
-- `docs/` — Phase 1 scope and design notes
-- `admin/` — out of scope: an earlier web dashboard prototype, not used by the app and not maintained
+**Start here:** [how it works and the full plan](docs/ARCHITECTURE-AND-PLAN.md). The next step is the
+[phone test](docs/PHONE-TEST.md).
 
-## Phase 1 scope
+**State on 30 December 2026:** the app is built and tested in a browser. It was not tested on a phone, sends no real SMS,
+and is in no store.
 
-- Reference-inspired layout and navigation
-- Brand: Shri Shyam Taxi
-- Owner/support contact: 8433062980
-- One Way and Round Trip booking types
-- Vehicle options: Hatchback, Sedan, Ertiga, SUV, INNOVA, INNOVA CRYSTA, FORCE Traveller, Bus
-- Sample/demo data only; no backend, OTP provider, payment gateway or live chat connected
-
-## Run mobile app
-
-```bash
-cd mobile
-npm install
-npx expo start
-```
-
-## Run admin website
-
-```bash
-cd admin
-npm install
-npm run dev
-```
-
-See each app's README for details. Use Node.js LTS.
+Support: 8433062980

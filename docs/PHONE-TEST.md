@@ -12,10 +12,10 @@ Plan about two to three hours. T13 to T17 are Steps 3 to 7, T18 is [account dele
    asks once to allow installing from the browser.
 2. **Same Wi-Fi** for phone and computer. If the computer gets its internet from the phone's own hotspot, use another
    Wi-Fi, because the tests without internet would cut off the computer too.
-3. **Start the app** on the computer:
+3. **Start the app** on the computer, in the folder of the project:
 
    ```
-   cd D:\shri-shyam-taxi\mobile
+   cd mobile
    npx expo start --clear
    ```
 
@@ -27,7 +27,7 @@ Plan about two to three hours. T13 to T17 are Steps 3 to 7, T18 is [account dele
 6. **Second terminal** for the helper, which plays the admin:
 
    ```
-   cd D:\shri-shyam-taxi\supabase\test-project
+   cd supabase/test-project
    npm run phone
    ```
 
@@ -490,8 +490,8 @@ Do this last. It empties the account of the second customer.
 
 | Test | Passed / failed / not done | Notes |
 |---|---|---|
-| T01 Login and menus | | |
-| T02 One Way | | |
+| T01 Login and menus | Partly | 30 Dec 2026: login works for customer, driver and admin. Menus, second start and the blocked person are open |
+| T02 One Way | Partly | 30 Dec 2026: posting works (1000204). T02-A and T02-C are open |
 | T03 Round Trip | | |
 | T04 Vehicles | | |
 | T05 Date and time picker | | |
@@ -502,9 +502,9 @@ Do this last. It empties the account of the second customer.
 | T10 Bad internet | | |
 | T11 Recent Bookings and driver | | |
 | T12 Back, keyboard, layout | | |
-| T13 Admin panel | | |
-| T14 Supplier and driver | | |
-| T15 Chat | | |
+| T13 Admin panel | Partly | 30 Dec 2026: code, fare 2500 and assignment work. Change of fare and T13-C are open |
+| T14 Supplier and driver | Partly | 30 Dec 2026: Accept Trip works. The next steps open 12 hours before the pickup |
+| T15 Chat | Partly | 30 Dec 2026: the driver sent two texts. Reply, photo and no internet are open |
 | T16 Notifications | | |
 | T17 Payment and reports | | |
 | T18 Delete account | | |

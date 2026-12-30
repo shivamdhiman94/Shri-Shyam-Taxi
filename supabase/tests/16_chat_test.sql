@@ -174,7 +174,11 @@ select is((select count(*) from storage.objects), 0::bigint, 'another person doe
 select tests.login('admin');
 select is((select count(*) from storage.objects), 0::bigint, 'nor an admin without the second step');
 select tests.login_admin();
-select is((select count(*) from storage.objects), 1::bigint, 'an admin sees images of support chats');
+-- Only this chat: an admin also sees every photo of a driver, and the test project keeps some from earlier tests.
+select is(
+  (select count(*) from storage.objects where bucket_id = 'chat-images' and split_part(name, '/', 1) = tests.id('support_a')::text),
+  1::bigint, 'an admin sees images of support chats'
+);
 
 -- When the booking changes hands or ends -------------------------------------------------------------------------
 
