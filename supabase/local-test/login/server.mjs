@@ -55,7 +55,7 @@ export async function startLogin() {
     // The database tests use a simplified "auth" schema. Here the Auth server makes its own, the real one.
     const superuser = await database.connect('supabase_admin');
     await superuser.query(`
-      drop table auth.mfa_factors;
+      drop table auth.mfa_factors, auth.sessions, auth.identities, auth.one_time_tokens;
       drop table auth.users cascade;
       drop type auth.factor_type, auth.factor_status;
       drop function auth.uid(), auth.role(), auth.jwt();

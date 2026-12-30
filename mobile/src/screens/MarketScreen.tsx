@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BookingRow } from '../components/BookingRow';
 import { Icon, type IconName } from '../components/Icon';
 import { SearchBar } from '../components/SearchBar';
@@ -37,14 +37,12 @@ type Props = {
   onCreate?: () => void;
 };
 
-const quick: { icon: IconName; label: string; page?: InfoPage }[] = [
+const quick: { icon: IconName; label: string; page: InfoPage }[] = [
   { icon: 'shield-check-outline', label: 'Rules', page: 'Rules & Regulations' },
   { icon: 'headset', label: 'Support', page: 'Help & Support' },
   { icon: 'play-circle-outline', label: 'Tutorials', page: 'App Tutorials' },
-  { icon: 'car-info', label: 'Insurance' },
 ];
 const SHOWN = 3;
-const later = (title: string) => Alert.alert(title, 'This is not available yet.');
 
 export function MarketScreen(p: Props) {
   const { name, bookings, notice, search, setSearch, onSearch, onFilter, onOpen, onViewAll, onCreate } = p;
@@ -111,7 +109,7 @@ export function MarketScreen(p: Props) {
             accessibilityRole="button"
             accessibilityLabel={label}
             style={({ pressed }) => [styles.card, s.quick, pressed && { backgroundColor: C.raised }]}
-            onPress={() => (page ? onInfo(page) : later(label))}
+            onPress={() => onInfo(page)}
           >
             <Icon name={icon} size={23} color={C.teal} />
             <Text style={s.quickText}>{label}</Text>
@@ -235,17 +233,16 @@ const s = StyleSheet.create({
   },
   bigText: { fontFamily: F.semi, fontSize: 17, color: C.ink },
   bigGo: { width: 48, height: 48, backgroundColor: C.ink },
-  quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 14 },
+  quickRow: { flexDirection: 'row', gap: 12, marginTop: 14 },
   quick: {
-    flexGrow: 1,
-    flexBasis: '40%',
-    minHeight: 68,
-    flexDirection: 'row',
+    flex: 1,
+    minHeight: 84,
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 18,
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 6,
   },
-  quickText: { flex: 1, fontFamily: F.medium, fontSize: 14, color: C.text },
+  quickText: { fontFamily: F.medium, fontSize: 14, color: C.text },
   stats: {
     flexDirection: 'row',
     marginTop: 22,

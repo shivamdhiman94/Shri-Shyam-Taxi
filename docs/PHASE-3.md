@@ -18,8 +18,8 @@ location was added to Step 4 later.
 | 4. Assignment and tracking (8) | Assign driver and vehicle, live status, live location | Ready on the test project | Connected |
 | 5. Chat (9) | Customer, supplier, driver and admin | Ready on the test project | Connected |
 | 6. Notifications (10) | Booking and chat alerts | Ready on the test project. The sending function is not deployed | List connected. Push needs Firebase and a new build |
-| 7. Reports and remaining menus (11) | Real stats and earnings, policy pages | Ready on the test project | Connected. Privacy policy and four menus wait for the owner |
-| 8. Release (12) | Security review, logo, test APK, Play Store, iOS | Account deletion missing | No icon, no store build |
+| 7. Reports and remaining menus (11) | Real stats and earnings, policy pages | Ready on the test project | Connected. The privacy policy is a draft. Four unfinished menus are hidden |
+| 8. Release (12) | Security review, logo, test APK, Play Store, iOS | [Account deletion](ACCOUNT-DELETION.md) ready on this computer, not yet on the test project | Icon and start screen ready, no store build |
 
 ## Rules
 
@@ -300,20 +300,19 @@ a reason needs a visible character. Both files are applied to the test project o
 ### 8.1 Security and account deletion
 
 - **Existing:** the security review of the database and login.
-- **Missing:** a review of everything new, CAPTCHA, the four open Auth settings on the real project, and account
-  deletion.
+- **Missing:** a review of everything new, CAPTCHA, and the four open Auth settings on the real project.
 - **Files:** change [config.jsonc](../supabase/config.jsonc) and [auth.ts](../mobile/src/auth/auth.ts); a new migration
   and checks
 - **Depends on:** real SMS from Phase 2.
 - **Tests:** all tests again. On the real project, only checks that leave nothing behind.
 - **Risks:** [Google](https://support.google.com/googleplay/android-developer/answer/13327111) and
   [Apple](https://developer.apple.com/support/offering-account-deletion-in-your-app/) require account deletion in the
-  app. Today the database refuses it for anyone with bookings. Google also wants a web link for it.
+  app, and Google a web link for it. Both are built: [ACCOUNT-DELETION.md](ACCOUNT-DELETION.md). The pages must go online.
 
 ### 8.2 Builds and stores
 
 - **Existing:** the Expo project, the signing key and the test APK.
-- **Missing:** the icon, a store build, the store pages and an iPhone build.
+- **Missing:** a store build, the store pages and an iPhone build.
 - **Files:** change [app.json](../mobile/app.json) and [eas.json](../mobile/eas.json); new images in `mobile/assets/`
 - **Depends on:** the store accounts and a paid Supabase plan.
 - **Tests:** the new APK on several phones, with every role from sign-up to a finished trip.

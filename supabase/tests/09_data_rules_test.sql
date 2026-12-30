@@ -40,6 +40,7 @@ insert into wrong_data values
   ('drivers_full_name_length', 'drivers', $$full_name = '   '$$),
   ('drivers_full_name_length', 'drivers', $$full_name = repeat('x', 101)$$),
   ('drivers_phone_format', 'drivers', $$phone = '9876543210'$$),
+  ('drivers_active_has_phone', 'drivers', $$phone = null$$),
   ('drivers_license_format', 'drivers', $$license_number = 'UP80'$$),
   ('drivers_license_format', 'drivers', $$license_number = 'up80 20110012345'$$),
   ('drivers_license_format', 'drivers', $$license_number = repeat('X', 26)$$),
@@ -169,7 +170,7 @@ select bag_eq(
     values
       ('profiles', 'phone, full_name'),
       ('customers', 'city'),
-      ('drivers', 'profile_id, license_number, license_expires_on, usual_vehicle_id, photo_path'),
+      ('drivers', 'profile_id, phone, license_number, license_expires_on, usual_vehicle_id, photo_path'),
       ('vehicles', 'model'),
       ('bookings', 'return_at, notes, fare_amount, status_note'),
       ('booking_assignments', 'driver_id, vehicle_id, assigned_by, ended_at, accepted_at, arriving_at, arrived_at'),

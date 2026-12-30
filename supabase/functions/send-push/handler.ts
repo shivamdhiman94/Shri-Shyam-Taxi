@@ -40,16 +40,19 @@ export async function handle(request: Request, settings: Settings, send: typeof 
     return answer(401, { error: 'Not allowed' });
   }
 
-  const database = async (action: string, values: unknown = {}) => {
+  const headers = () => {
     const key = settings.supabaseSecretKey;
+    return {
+      'Content-Type': 'application/json',
+      apikey: key,
+      // The older kind of key is a token and is also needed here. The newer kind is not one.
+      ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}),
+    };
+  };
+  const database = async (action: string, values: unknown = {}) => {
     const response = await send(`${settings.supabaseUrl}/rest/v1/rpc/${action}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: key,
-        // The older kind of key is a token and is also needed here. The newer kind is not one.
-        ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}),
-      },
+      headers: headers(),
       body: JSON.stringify(values),
       signal: AbortSignal.timeout(5000),
     });
@@ -70,6 +73,20 @@ export async function handle(request: Request, settings: Settings, send: typeof 
     });
     if (!response.ok) throw new Refused(`Expo answered ${response.status}`);
     return (await response.json()).data;
+  };
+
+  // Photos and chat images of deleted accounts. A file that could not be deleted stays on the list of the database.
+  const deleteFiles = async () => {
+    const files: { bucket_id: string; name: string }[] = await database('files_to_delete', { size: 100 });
+    for (const bucket of new Set(files.map((file) => file.bucket_id))) {
+      const response = await send(`${settings.supabaseUrl}/storage/v1/object/${bucket}`, {
+        method: 'DELETE',
+        headers: headers(),
+        body: JSON.stringify({ prefixes: files.filter((file) => file.bucket_id === bucket).map(({ name }) => name) }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) throw new Error(`deleting files answered ${response.status}`);
+    }
   };
 
   const result = { sent: 0, failed: 0, removed: 0 };
@@ -128,6 +145,9 @@ export async function handle(request: Request, settings: Settings, send: typeof 
       });
       for (const token of new Set(gone.map((one) => one.token))) await remove(token);
     }
+    // Last, and on its own: a problem with a file never stops a notification.
+    await deleteFiles().catch((error) =>
+      console.error('Files not deleted:', error instanceof Error ? error.message : 'unknown error'));
     return answer(200, result);
   } catch (error) {
     // Never the tokens or the key.

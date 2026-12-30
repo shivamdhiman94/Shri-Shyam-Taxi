@@ -140,7 +140,7 @@ export function AdminBookingDetails({ id, onChat, onBack }: Props) {
 
       <View style={[styles.card, s.card]}>
         <Text style={s.title}>Customer</Text>
-        <Line label="Name" value={booking.customer ?? 'Not added yet'} />
+        <Line label="Name" value={booking.customer ?? (booking.customerPhone ? 'Not added yet' : 'Deleted account')} />
         <Line label="Mobile Number" value={toMobileNumber(booking.customerPhone ?? '')} />
         <View style={s.buttons}>
           {booking.customerPhone && (

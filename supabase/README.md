@@ -72,7 +72,8 @@ another. The business support number has no special rights.
 | `conversations`, `messages` | Everyone who can see the booking. Support chat: the person, admin | The same people, as themselves | Nobody |
 
 - People who are not signed in can see and do nothing.
-- Nothing can be deleted from the app, except the person's own notification tokens.
+- Nothing can be deleted from the app, except the person's own notification tokens and their own account
+  ([how](../docs/ACCOUNT-DELETION.md)).
 - When a booking moves to another supplier, the old supplier and driver lose access at once. The new
   ones see the whole history and chat of that booking.
 - A booking chat closes for new messages when the trip ends. Support chat stays open.
@@ -92,6 +93,7 @@ another. The business support number has no special rights.
 | `trip_details` | Everyone who can see the booking | Names, vehicle and amount due. Customer name and phone numbers show only while assigned or on trip (always for admins) |
 | `my_driver_invites`, `accept_driver_invite` | A customer whose verified number a supplier entered | Makes them that supplier's driver |
 | `register_push_token` | Everyone signed in | Sends notifications to this phone |
+| `delete_my_account` | Everyone signed in, except admins | Deletes the person's data and login. Bookings and payments stay without the person |
 | `my_role` | Everyone signed in | Tells the app which screens to show |
 
 ## Make someone an admin
@@ -160,4 +162,6 @@ For another project, only after the owner has approved it. With the Supabase CLI
   table, column and action, so they fail until those lists are updated too.
 - In the app, also filter by the person's own id, for example `customer_id`. The access rules protect
   the data either way, but with 50,000 bookings the filter cut the list from about 120 ms to 2 ms.
-- A login that has bookings cannot be deleted, so records are not lost. Block it instead.
+- A login that has bookings cannot be deleted in the dashboard, so records are not lost. To delete the person's data, use
+  [ACCOUNT-DELETION.md](../docs/ACCOUNT-DELETION.md#when-someone-calls-instead). New columns with personal data must be
+  added to `private.delete_my_account`.

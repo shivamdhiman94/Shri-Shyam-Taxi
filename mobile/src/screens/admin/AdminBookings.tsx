@@ -76,7 +76,7 @@ export function AdminBookings({ filter, setFilter, onOpen, onBack }: Props) {
           </Text>
           <View style={[s.top, { marginTop: 6, marginBottom: 0 }]}>
             <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
-              {booking.customer ?? booking.customerPhone ?? 'No name'}
+              {booking.customer ?? booking.customerPhone ?? 'Deleted account'}
             </Text>
             <Text style={s.fare}>{booking.fare === null ? 'No fare yet' : rupees(booking.fare)}</Text>
           </View>

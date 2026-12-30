@@ -31,9 +31,9 @@ const DRIVER =
 const CAR = 'id, supplier_id, vehicle_type_id, registration_number, model, is_active, suppliers(business_name)';
 const MOST = 500;
 
-// Without a supplier, every record the person may see: an admin sees all.
+// Without a supplier, every record the person may see: an admin sees all. A driver without a number deleted the account.
 export async function loadDrivers(supplierId?: string): Promise<DriverRecord[]> {
-  let query = server().from('drivers').select(DRIVER);
+  let query = server().from('drivers').select(DRIVER).not('phone', 'is', null);
   if (supplierId) query = query.eq('supplier_id', supplierId);
   const { data, error, status } = await query
     .order('is_active', { ascending: false })

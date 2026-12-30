@@ -52,12 +52,13 @@ No existing table is replaced and no row is deleted. New columns have a default 
 `supabase db push --remote` in this folder changes real data at once.
 
 1. Make a backup and check that it can be opened.
-2. Run `supabase db push --remote --dry-run`. It must list seven files: the two of
-   [BOOKING-MIGRATION.md](BOOKING-MIGRATION.md) and then the five above.
+2. Run `supabase db push --remote --dry-run`. It must list eight files: the two of
+   [BOOKING-MIGRATION.md](BOOKING-MIGRATION.md), the five above and [account deletion](ACCOUNT-DELETION.md).
 3. Apply them, then run the read-only checks from that document.
 4. Only then give people an app with these steps. The app without the migrations shows errors on the new pages.
 
-**Undo:** [steps-3-7.sql](../supabase/undo/steps-3-7.sql) takes back all five together. It keeps bookings, people,
+**Undo:** [steps-3-7.sql](../supabase/undo/steps-3-7.sql) takes back all five together. Run
+`account-deletion.sql` in the same folder first. It keeps bookings, people,
 payments and support chats. It deletes what only the new features know: the other chats, trip steps, positions, the
 activity log and notification settings. It was tested on this computer.
 
@@ -107,8 +108,8 @@ build has never been made.
 ### 5. Texts and decisions
 
 - UPI ID for the page "Payment Methods"
-- Privacy policy. It must name the location, photos and chats that the app now stores
-- What My Network, Offers & Contest, Language and Car Insurance should do. They say "This is not available yet."
+- Privacy policy: a draft is in the app. What to check is in [ACCOUNT-DELETION.md](ACCOUNT-DELETION.md#pages-for-the-stores)
+- What My Network, Offers & Contest, Language and Car Insurance should do. They are hidden until then
 
 ## Limits
 

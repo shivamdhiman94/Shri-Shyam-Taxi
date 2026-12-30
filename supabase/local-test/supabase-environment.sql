@@ -70,6 +70,23 @@ create table auth.mfa_factors (
 alter table auth.mfa_factors owner to supabase_auth_admin;
 alter table auth.mfa_factors enable row level security;
 grant all on auth.mfa_factors to postgres;
+create table auth.sessions (
+  id uuid primary key, user_id uuid not null references auth.users (id) on delete cascade, created_at timestamptz
+);
+create table auth.identities (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade,
+  provider text not null, provider_id text not null, identity_data jsonb not null, unique (provider_id, provider)
+);
+create table auth.one_time_tokens (
+  id uuid primary key, user_id uuid not null references auth.users (id) on delete cascade, token_hash text not null
+);
+alter table auth.sessions owner to supabase_auth_admin;
+alter table auth.identities owner to supabase_auth_admin;
+alter table auth.one_time_tokens owner to supabase_auth_admin;
+alter table auth.sessions enable row level security;
+alter table auth.identities enable row level security;
+alter table auth.one_time_tokens enable row level security;
+grant all on auth.sessions, auth.identities, auth.one_time_tokens to postgres;
 
 create function auth.uid() returns uuid language sql stable as $$
   select coalesce(

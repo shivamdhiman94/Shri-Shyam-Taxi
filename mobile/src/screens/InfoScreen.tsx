@@ -3,13 +3,14 @@ import { Button } from '../components/Button';
 import { Header } from '../components/Header';
 import { call } from '../components/ReceivedTrip';
 import { useBack } from '../components/useBack';
+import { privacyPolicy } from '../data/privacyPolicy';
 import { C, F } from '../theme/colors';
 import { styles } from '../theme/styles';
 
-export type InfoPage = 'Rules & Regulations' | 'App Tutorials' | 'Payment Methods' | 'Help & Support';
+export type InfoPage = 'Rules & Regulations' | 'App Tutorials' | 'Payment Methods' | 'Help & Support' | 'Privacy Policy';
 const SUPPORT = '8433062980';
 
-// Only what the app really does. The owner's own terms and policies are not written here.
+// Only what the app really does.
 const pages: Record<InfoPage, { title: string; text: string }[]> = {
   'Rules & Regulations': [
     { title: 'Booking', text: 'You can book up to one year ahead, and have 5 open bookings at the same time.' },
@@ -38,6 +39,7 @@ const pages: Record<InfoPage, { title: string; text: string }[]> = {
     { title: 'Call us', text: SUPPORT },
     { title: 'Write to us', text: 'In the support chat you also find our answers later.' },
   ],
+  'Privacy Policy': privacyPolicy,
 };
 
 type Props = {

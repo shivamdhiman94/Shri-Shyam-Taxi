@@ -223,7 +223,9 @@ type PersonRow = {
 export async function loadPeople(search: string, before?: Date): Promise<{ people: Person[]; more: boolean }> {
   let query = server()
     .from('profiles')
-    .select('id, full_name, phone, status, created_at, customers(city), suppliers(status)');
+    .select('id, full_name, phone, status, created_at, customers(city), suppliers(status)')
+    // Deleted accounts have no number.
+    .not('phone', 'is', null);
   if (search.trim()) {
     const digits = search.replace(/\D/g, '');
     const parts = [`full_name.ilike.${quoted(search.trim())}`];
@@ -274,7 +276,8 @@ export async function loadSuppliers(only?: SupplierStatus): Promise<SupplierReco
     .limit(500)
     .overrideTypes<SupplierRow[], { merge: false }>();
   check(error, status);
-  return (data ?? []).map((row) => ({
+  // Deleted accounts have no number.
+  return (data ?? []).filter((row) => row.profiles.phone).map((row) => ({
     id: row.id,
     business: row.business_name,
     city: row.city,

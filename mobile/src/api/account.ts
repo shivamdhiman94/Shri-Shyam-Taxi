@@ -27,6 +27,8 @@ export async function loadAccount(): Promise<Account | 'blocked' | 'signedOut'> 
   if (role.error || profile.error) {
     throw failed(role.error ? role.status : profile.status);
   }
+  // The account was deleted, perhaps on another phone. Everyone else has a number.
+  if (profile.data && !profile.data.phone) return 'signedOut';
   // The database gives a blocked account no role.
   if (!role.data || !profile.data || profile.data.status === 'blocked') return 'blocked';
   const { full_name, phone, customers, suppliers } = profile.data;

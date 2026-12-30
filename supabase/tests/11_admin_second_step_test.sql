@@ -61,8 +61,10 @@ select bag_eq(
     union all
     select policyname from pg_policies where concat(qual, with_check) ~ 'admins'
   $$,
-  $$ values ('is_admin'), ('my_role'), ('admin_dashboard'), ('notify_admins'), ('notify_message') $$,
-  'only is_admin() decides. The others show the right screens, count customers and find who gets a notification'
+  $$ values ('is_admin'), ('my_role'), ('admin_dashboard'), ('notify_admins'), ('notify_message'),
+    ('delete_my_account') $$,
+  'only is_admin() decides. The others show the right screens, count customers, find who gets a notification and keep the '
+    || 'accounts of admins'
 );
 
 -- Getting on the admin list -------------------------------------------------------------------------

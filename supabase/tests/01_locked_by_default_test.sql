@@ -198,7 +198,7 @@ select bag_eq(
       ('my_driver_invites'), ('accept_driver_invite'), ('register_push_token'),
       ('set_fare'), ('admin_bookings'), ('admin_dashboard'), ('set_my_availability'), ('advance_trip'),
       ('trip_progress'), ('crew_for'), ('share_location'), ('my_dashboard'), ('my_earnings'), ('open_chat'),
-      ('mark_chat_read'), ('my_chats'), ('admin_report'), ('export_bookings')
+      ('mark_chat_read'), ('my_chats'), ('admin_report'), ('export_bookings'), ('delete_my_account')
   $$,
   'the app can call only the listed actions'
 );
@@ -217,7 +217,7 @@ select bag_eq(
       ('set_fare'), ('admin_bookings'), ('admin_dashboard'), ('set_my_availability'), ('advance_trip'),
       ('trip_progress'), ('crew_for'), ('share_location'), ('my_dashboard'), ('my_earnings'), ('open_chat'),
       ('mark_chat_read'), ('my_chats'), ('admin_report'), ('export_bookings'), ('my_driver_photos'),
-      ('my_conversation_ids'), ('is_chat_open'), ('may_add_chat_image')
+      ('my_conversation_ids'), ('is_chat_open'), ('may_add_chat_image'), ('delete_my_account')
   $$,
   'signed-in people can run only the listed internal functions, each of which checks who is asking'
 );

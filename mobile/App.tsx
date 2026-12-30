@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { saveApplication, savePersonalInformation } from './src/api/account';
+import { action, Refused } from './src/api/action';
 import { postBooking } from './src/api/bookings';
 import { openBookingChat, openChat } from './src/api/chat';
 import { forgetPictures } from './src/api/files';
@@ -48,6 +49,7 @@ import { ChatScreen } from './src/screens/ChatScreen';
 import { CodeSetupScreen } from './src/screens/CodeSetupScreen';
 import { ConversationScreen } from './src/screens/ConversationScreen';
 import { CreateBookingScreen } from './src/screens/CreateBookingScreen';
+import { DeleteAccountScreen } from './src/screens/DeleteAccountScreen';
 import { DriversScreen } from './src/screens/DriversScreen';
 import { InfoScreen, type InfoPage } from './src/screens/InfoScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -163,7 +165,7 @@ const RECENT = 20;
 // A page on top of the tabs. They lie on top of each other, so "back" returns to the one before.
 type Page =
   | { name: 'About' | 'Personal' | 'Supplier' | 'Notifications' | InfoPage }
-  | { name: 'Drivers' | 'Vehicles' | 'Transactions' | 'Earnings' | 'Codes' }
+  | { name: 'Drivers' | 'Vehicles' | 'Transactions' | 'Earnings' | 'Codes' | 'Delete Account' }
   | { name: 'Details' | 'Chat'; id: string }
   | { name: 'Admin'; first?: { name: 'Booking' | 'Chat'; id: string } };
 
@@ -225,6 +227,15 @@ function Home({ account, refresh, onLogout }: HomeProps) {
     if (result !== 'signedIn') return false;
     if (!saved) throw new Error('These details cannot be changed now.');
     return true;
+  };
+
+  const deleteAccount = async () => {
+    try {
+      await action('delete_my_account');
+    } catch (error) {
+      // An earlier try may have worked although its answer got lost. Then this login is over.
+      if (!(error instanceof Refused) || (await refresh()) === 'signedIn') throw error;
+    }
   };
 
   const open = useRef(true);
@@ -405,6 +416,16 @@ function Home({ account, refresh, onLogout }: HomeProps) {
               <EarningsScreen onBack={back} />
             ) : page?.name === 'Codes' ? (
               <CodeSetupScreen onBack={back} />
+            ) : page?.name === 'Delete Account' ? (
+              <DeleteAccountScreen
+                role={account.role}
+                onDelete={deleteAccount}
+                onDeleted={() => {
+                  onLogout();
+                  Alert.alert('Account deleted', 'Your account and your data are deleted. Thank you for travelling with us.');
+                }}
+                onBack={back}
+              />
             ) : page?.name === 'Personal' ? (
               <PersonalInformationScreen
                 account={account}

@@ -1,4 +1,4 @@
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { toMobileNumber } from '../auth/rules';
 import { Icon, type IconName } from '../components/Icon';
 import { C, F } from '../theme/colors';
@@ -6,7 +6,7 @@ import { styles } from '../theme/styles';
 import type { Account, Role } from '../types';
 import type { InfoPage } from './InfoScreen';
 
-export type ProfilePage = InfoPage | 'Drivers' | 'Vehicles' | 'Transactions' | 'Earnings' | 'Codes';
+export type ProfilePage = InfoPage | 'Drivers' | 'Vehicles' | 'Transactions' | 'Earnings' | 'Codes' | 'Delete Account';
 type Props = {
   account: Account;
   onPersonal: () => void;
@@ -17,13 +17,11 @@ type Props = {
   onLogout: () => void;
 };
 // Without "roles", everyone sees the item. Hiding one protects nothing: the database checks every action.
-type Item = { icon: IconName; label: string; value?: string; onPress?: () => void; roles?: Role[] };
+type Item = { icon: IconName; label: string; onPress: () => void; roles?: Role[] };
 
 export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmin, onOpen, onLogout }: Props) {
   const personal: Item[] = [
     { icon: 'account-lock', label: 'Personal Information', onPress: onPersonal },
-    { icon: 'star-circle', label: 'My Network' },
-    { icon: 'percent-circle', label: 'Offers & Contest' },
     { icon: 'account-tie-hat', label: 'Manage Drivers', onPress: () => onOpen('Drivers'), roles: ['supplier'] },
     { icon: 'car', label: 'Manage Vehicles', onPress: () => onOpen('Vehicles'), roles: ['supplier'] },
     {
@@ -32,7 +30,6 @@ export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmi
       onPress: () => onOpen('Payment Methods'),
       roles: ['customer', 'supplier'],
     },
-    { icon: 'google-translate', label: 'Language', value: 'English' },
     {
       icon: 'cash-sync',
       label: 'Transactions',
@@ -44,7 +41,7 @@ export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmi
     { icon: 'view-dashboard', label: 'Admin Panel', onPress: onAdmin, roles: ['admin'] },
     { icon: 'check-decagram', label: 'Become a verified supplier', onPress: onSupplier, roles: ['customer'] },
     { icon: 'information', label: 'About Us', onPress: onAbout },
-    { icon: 'lock', label: 'Privacy Policy' },
+    { icon: 'lock', label: 'Privacy Policy', onPress: () => onOpen('Privacy Policy') },
     { icon: 'puzzle', label: 'App Tutorials', onPress: () => onOpen('App Tutorials') },
     { icon: 'headset', label: 'Help & Support', onPress: () => onOpen('Help & Support') },
     ...(account.maySetUpCodes
@@ -52,7 +49,6 @@ export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmi
       : []),
   ];
   const forRole = (items: Item[]) => items.filter(({ roles }) => !roles || roles.includes(account.role));
-  const soon = (label: string) => Alert.alert(label, 'This is not available yet.');
 
   return (
     <>
@@ -75,19 +71,16 @@ export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmi
       </Pressable>
 
       <View style={s.tiles}>
-        {forRole(personal).map(({ icon, label, value, onPress }) => (
+        {forRole(personal).map(({ icon, label, onPress }) => (
           <Pressable
             key={label}
             accessibilityRole="button"
             accessibilityLabel={label}
             style={({ pressed }) => [styles.card, s.tile, pressed && { backgroundColor: C.raised }]}
-            onPress={onPress ?? (() => soon(label))}
+            onPress={onPress}
           >
             <Icon name={icon} size={25} />
-            <View>
-              <Text style={s.tileText}>{label}</Text>
-              {value && <Text style={styles.muted}>{value}</Text>}
-            </View>
+            <Text style={s.tileText}>{label}</Text>
           </Pressable>
         ))}
       </View>
@@ -99,7 +92,7 @@ export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmi
             accessibilityRole="button"
             accessibilityLabel={label}
             style={s.item}
-            onPress={onPress ?? (() => soon(label))}
+            onPress={onPress}
           >
             <Text style={s.label}>{label}</Text>
             <Icon name="ion:chevron-forward" size={19} color={C.muted} />
@@ -110,6 +103,17 @@ export function ProfileScreen({ account, onPersonal, onSupplier, onAbout, onAdmi
         <Icon name="logout" size={21} color={C.coral} />
         <Text style={[s.label, { color: C.coral }]}>Logout</Text>
       </Pressable>
+      {account.role !== 'admin' && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Delete Account"
+          style={s.logout}
+          onPress={() => onOpen('Delete Account')}
+        >
+          <Icon name="account-remove-outline" size={21} color={C.muted} />
+          <Text style={[s.label, { color: C.muted }]}>Delete Account</Text>
+        </Pressable>
+      )}
     </>
   );
 }

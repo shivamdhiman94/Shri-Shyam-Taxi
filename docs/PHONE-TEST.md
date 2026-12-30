@@ -1,7 +1,7 @@
 # Phone test with Expo Go
 
 For testing Steps 1 to 7 of [Phase 3](PHASE-3.md) on a real Android phone. The app uses the **test project** only.
-Plan about two to three hours. T13 to T17 are Steps 3 to 7.
+Plan about two to three hours. T13 to T17 are Steps 3 to 7, T18 is [account deletion](ACCOUNT-DELETION.md).
 
 ## Setup
 
@@ -75,7 +75,7 @@ Happens again on a second try: yes / no
 ## Order
 
 A customer can have 5 open bookings, so the tests build on each other. Follow this order:
-**T01, T02, T03, T05, T04-A, T08, T07, T04-B, T06, T11, T09, T10, T12, T13 to T17.**
+**T01, T02, T03, T05, T04-A, T08, T07, T04-B, T06, T11, T09, T10, T12, T13 to T18.**
 
 Any future date is fine where no date is given. Unless named otherwise, the person is the customer 6400000001.
 
@@ -97,8 +97,8 @@ Any future date is fine where no date is given. Unless named otherwise, the pers
 
 **T01-C Menus**
 - **Steps:** Open Profile and scroll to the end. Log out. Repeat with supplier, driver and admin.
-- **Expected:** All four see Personal Information, My Network, Offers & Contest, Language, About Us, Privacy Policy, App
-  Tutorials, Help & Support and Logout. In addition:
+- **Expected:** All four see Personal Information, About Us, Privacy Policy, App Tutorials, Help & Support and Logout.
+  All but the admin see Delete Account. In addition:
 
   | Role | Also sees |
   |---|---|
@@ -459,6 +459,17 @@ Continue with the booking of T13-B. A second phone for the customer makes this e
 - **Screenshot:** the report, and both files.
 - **If it fails, report:** the numbers you expected.
 
+## T18 Delete account
+
+Do this last. It empties the account of the second customer.
+
+- **Steps:** Log in as 6400000002 and post a booking. Profile, Delete Account, Delete My Account. Then cancel the booking
+  and try again. Log in with 6400000002 once more.
+- **Expected:** The first try says that there is an open booking. The second shows "Account deleted" and the login page.
+  The new account has no name and no bookings.
+- **Screenshot:** the page Delete Account, and the empty profile.
+- **If it fails, report:** the message.
+
 ---
 
 ## Cannot be tested this way
@@ -496,6 +507,7 @@ Continue with the booking of T13-B. A second phone for the customer makes this e
 | T15 Chat | | |
 | T16 Notifications | | |
 | T17 Payment and reports | | |
+| T18 Delete account | | |
 
 Phone, Android version and date:
 

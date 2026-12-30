@@ -5,11 +5,15 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "splash": {
-      "backgroundColor": "#0B1413"
-    },
+    "backgroundColor": "#0B1413",
+    "icon": "./assets/icon/icon.png",
     "android": {
       "package": "in.shrishyam.taxi",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/android-foreground.png",
+        "monochromeImage": "./assets/icon/android-one-colour.png",
+        "backgroundColor": "#0B1413"
+      },
       "versionCode": 1
     },
     "ios": {
@@ -25,6 +29,14 @@
       "expo-secure-store",
       "expo-font",
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon/start.png",
+          "imageWidth": 200,
+          "backgroundColor": "#0B1413"
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "A driver can show the customer of the running trip where the car is.",
@@ -37,6 +49,7 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/icon/notification.png",
           "color": "#F4B740",
           "defaultChannel": "bookings"
         }

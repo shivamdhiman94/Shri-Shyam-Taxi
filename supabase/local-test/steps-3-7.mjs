@@ -1,4 +1,4 @@
-// Steps 3 to 7 with many connections at the same moment, and the undo in supabase/undo/steps-3-7.sql.
+// Steps 3 to 7 with many connections at the same moment, and the two undo files in supabase/undo.
 // Everything runs on a temporary database on this computer.
 // Usage: npm run test:steps
 import { readdir, readFile } from 'node:fs/promises';
@@ -12,6 +12,9 @@ const files = (await readdir(dir)).filter((file) => file.endsWith('.sql')).sort(
 const contents = await Promise.all(files.map((file) => readFile(path.join(dir, file), 'utf8')));
 const first = files.indexOf('20261229140000_admin_panel.sql');
 const undo = await readFile(path.join(supabaseDir, 'undo', 'steps-3-7.sql'), 'utf8');
+// Account deletion came after these steps and has an undo of its own, which must run first.
+const deletion = files.indexOf('20261230100000_account_deletion.sql');
+const undoDeletion = await readFile(path.join(supabaseDir, 'undo', 'account-deletion.sql'), 'utf8');
 const guide = await readFile(path.join(supabaseDir, 'local-test', 'booking-protection.mjs'), 'utf8');
 // The same description of the structure as the test of the earlier migrations.
 const STRUCTURE = /const STRUCTURE = `([\s\S]*?)`;/.exec(guide)[1];
@@ -53,7 +56,9 @@ try {
     'people', (select count(*) from public.profiles))::text`);
   const oldData = await data();
 
-  for (const sql of contents.slice(first)) await owner.query(sql);
+  for (const sql of contents.slice(first, deletion)) await owner.query(sql);
+  const beforeDeletion = await structure();
+  for (const sql of contents.slice(deletion)) await owner.query(sql);
   check('apply: old bookings, messages and people stay', (await data()) === oldData);
   const kinds = await value(`select string_agg(kind::text, ',' order by kind) from public.conversations`);
   check('apply: old chats keep their kind', kinds === 'support,booking', kinds);
@@ -139,6 +144,10 @@ try {
   // The undo ------------------------------------------------------------------------------------------------------------
   const people = await value('select count(*)::int from public.profiles');
   const bookings = await value(`select json_agg(json_build_array(id, status, fare_amount) order by id)::text from public.bookings`);
+  await owner.query(undoDeletion);
+  const undone = await structure();
+  const left = [...beforeDeletion.filter((line) => !undone.includes(line)), ...undone.filter((line) => !beforeDeletion.includes(line))];
+  check('undo of account deletion: structure and rights are as before', left.length === 0, left.slice(0, 5));
   await owner.query(undo);
   const after = await structure();
   const differences = [...before.filter((line) => !after.includes(line)), ...after.filter((line) => !before.includes(line))];

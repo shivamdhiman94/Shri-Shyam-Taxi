@@ -23,13 +23,14 @@ function equal(seen: unknown, wanted: unknown, what: string) {
 }
 
 // A stand-in for the database and for Expo. Nothing leaves the computer.
-function world(queue: ReturnType<typeof job>[][], expo: (body: unknown) => Response, open: unknown[] = [], receipts = {}) {
+function world(queue: ReturnType<typeof job>[][], expo: (body: unknown) => Response, open: unknown[] = [], receipts = {}, files: unknown[] = []) {
   const calls: { to: string; body: any; headers: Headers }[] = [];
   const send = (async (input: string, init: RequestInit) => {
     const body = JSON.parse(init.body as string);
     calls.push({ to: input.split('/').pop()!, body, headers: new Headers(init.headers) });
     if (input.endsWith('/take_push_jobs')) return Response.json(queue.shift() ?? []);
     if (input.endsWith('/push_tickets_to_check')) return Response.json(open);
+    if (input.endsWith('/files_to_delete')) return Response.json(files);
     if (input.endsWith('/getReceipts')) return Response.json({ data: receipts });
     if (input.endsWith('/push/send')) return expo(body);
     return new Response(null, { status: 204 });
@@ -92,6 +93,25 @@ Deno.test('does not repeat a message when the answer got lost', async () => {
   });
   await handle(request('right-secret'), settings, send);
   equal(to('finish_push_job'), [{ id: 1, retry: false }], 'jobs');
+});
+
+Deno.test('deletes the files of deleted accounts', async () => {
+  const files = [
+    { bucket_id: 'chat-images', name: 'c/p/1.jpg' }, { bucket_id: 'driver-photos', name: 's/d/2.jpg' },
+    { bucket_id: 'chat-images', name: 'c/p/3.jpg' },
+  ];
+  const { send, to } = world([], () => Response.json({ data: [] }), [], {}, files);
+  equal((await handle(request('right-secret'), settings, send)).status, 200, 'status');
+  equal(to('chat-images'), [{ prefixes: ['c/p/1.jpg', 'c/p/3.jpg'] }], 'chat images');
+  equal(to('driver-photos'), [{ prefixes: ['s/d/2.jpg'] }], 'photos');
+});
+
+Deno.test('a problem with files does not stop notifications', async () => {
+  const { send, to } = world([[job(1)]], () => Response.json({ data: [{ status: 'ok', id: 't1' }] }));
+  const broken = ((input: string, init: RequestInit) => input.endsWith('/files_to_delete')
+    ? Promise.resolve(new Response('no', { status: 500 })) : send(input, init)) as typeof fetch;
+  equal(await (await handle(request('right-secret'), settings, broken)).json(), { sent: 1, failed: 0, removed: 0 }, 'result');
+  equal(to('finish_push_job'), [{ id: 1, ticket: 't1' }], 'jobs');
 });
 
 Deno.test('writes no token or secret to the log', async () => {
